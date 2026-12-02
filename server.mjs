@@ -119,6 +119,8 @@ app.use((err,req,res,next)=>{
     const message=err.code==='23505'?'Email already registered.':String(err.code).startsWith('22')?'Check the date or numeric value.':status<500?err.message:'Database unavailable. Please try again.';
     res.status(status).json({message});
 });
-app.listen(Number(process.env.PORT||8081),'127.0.0.1',()=>console.log('Open http://127.0.0.1:'+(process.env.PORT||8081)));
-
+// on only one container app.listen(Number(process.env.PORT||8081),'127.0.0.1',()=>console.log('Open http://127.0.0.1:'+(process.env.PORT||8081)));
+app.listen(Number(process.env.PORT || 8081), '0.0.0.0', () => {
+    console.log('Server running on port ' + (process.env.PORT || 8081));//any
+});
 

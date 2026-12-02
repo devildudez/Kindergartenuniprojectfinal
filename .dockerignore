@@ -1,0 +1,8 @@
+node_modules
+.git
+.idea
+.env
+npm-debug.log
+.DS_Store
+.admin-password
+data/
