@@ -2,7 +2,7 @@ import express from 'express';
 import {PGlite} from '@electric-sql/pglite';
 import {Pool} from 'pg';
 import {randomBytes, scryptSync, timingSafeEqual, createHash} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 const db = process.env.DATABASE_URL ? new Pool({connectionString:process.env.DATABASE_URL}) : new PGlite(process.env.DATA_DIR || './data');
 await db.query('SELECT 1');
 for(const statement of (await readFile(new URL('schema.sql',import.meta.url),'utf8')).split(';')){
@@ -26,12 +26,23 @@ function emailAddress(value){
     requireValue(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),'Invalid email.');
     return email;
 }
-if(!(await first('SELECT id FROM staff LIMIT 1'))){
-    const password=process.env.ADMIN_PASSWORD || randomBytes(12).toString('base64url');
-    requireValue(password.length>=8,'Administrator password must contain eight characters.');
-    await rows("INSERT INTO staff(name,email,digest,role) VALUES ('Administrator','admin@sprout.local',$1,'ADMIN')",[passwordHash(password)]);
-    if(!process.env.ADMIN_PASSWORD) console.log('Initial admin@sprout.local password:',password);
+async function loadAdminPassword(){
+    if(process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
+    const passwordFile=new URL('.admin-password',import.meta.url);
+    try{
+        return (await readFile(passwordFile,'utf8')).trim();
+    }catch(error){
+        if(error.code!=='ENOENT') throw error;
+        const password=randomBytes(12).toString('base64url');
+        await writeFile(passwordFile,password+'\n',{mode:0o600});
+        return password;
+    }
 }
+const adminPassword=await loadAdminPassword();
+requireValue(adminPassword.length>=8,'Administrator password must contain eight characters.');
+await rows("INSERT INTO staff(name,email,digest,role) VALUES ('Administrator','admin@sprout.local',$1,'ADMIN') ON CONFLICT(email) DO UPDATE SET digest=EXCLUDED.digest,role='ADMIN'",[passwordHash(adminPassword)]);
+console.log('Admin login: admin@sprout.local');
+console.log('Admin password:',adminPassword);
 const app=express();
 app.enable("case sensitive routing");
 app.use(express.json({limit:'16kb'}));

@@ -1,10 +1,20 @@
-Sprout House. Реестр детского сада
+SPROUT HOUSE
 
-Распакуй архив целиком. Нужен Node.js 20.20 или новее и интернет для первой установки.
-Открой терминал в папке с package.json и выполни:
-  npm ci
-  npm start
-В Windows PowerShell, если запуск npm.ps1 заблокирован, используй npm.cmd.
-Открой http://127.0.0.1:8081. При первом запуске сервер напечатает случайный пароль для admin@sprout.local. Сохрани его. Если в начале задана переменная ADMIN_PASSWORD, используй её значение. Для второй роли нажми Create account на странице входа. Создавай только учебные записи.
+Start the app
+1. Install Node.js 20 or newer.
+2. Open a terminal in this folder and run: npm ci
+3. Run: npm start
+4. Open http://127.0.0.1:8081
 
-Для остановки нажми Ctrl+C. При следующем npm start данные сохраняются в data. По умолчанию работает локальный PostgreSQL через PGlite. Для отдельного процесса PostgreSQL создай пустую базу и перед стартом задай DATABASE_URL со строкой подключения к ней. Схема применится при запуске. Для проверки: npm test. Тест использует свою временную базу.
+The terminal prints the administrator email and password every time the server starts.
+Email: admin@sprout.local
+The generated password is saved locally and stays the same across restarts.
+To choose your own password instead, set ADMIN_PASSWORD before running npm start.
+The password must have at least 8 characters.
+On macOS/Linux: ADMIN_PASSWORD='your-password' npm start
+On Windows PowerShell: $env:ADMIN_PASSWORD='your-password'; npm start
+
+To stop the server, press Ctrl+C. Your records stay in the data folder.
+Use Create account on the sign-in page to add an educator account.
+
+Optional: run npm test to check the app. Tests use a temporary database.

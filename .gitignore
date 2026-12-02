@@ -4,6 +4,7 @@ data/
 .env
 .env.*
 !.env.example
+.admin-password
 .DS_Store
 *.log
 *.docx
