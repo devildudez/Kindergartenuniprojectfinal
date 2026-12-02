@@ -1,38 +1,19 @@
 const GROUPS = {"1": "Acorns", "2": "Sunflowers"}
 
-const START_CHILDREN = [
-    { id : 1, fullName: "Amelia Green", birthdate: "2021-03-12", groupId: "1", status: "Enrolled", guardianName: "Laura Green", guardianEmail: "laura.green@example.com" },
-    { id : 2, fullName: "Noah Miller", birthdate: "2021-07-25", groupId: "1", status: "Enrolled", guardianName: "Sophie Miller", guardianEmail: "sophie.miller@example.com" },
-    { id : 3, fullName: "Olivia Lee", birthdate: "2022-01-09", groupId: "2", status: "Waitlisted", guardianName: "Emma Lee", guardianEmail: "emma.lee@example.com" }
-];
-
-const START_USERS = [
-    {id:1, fullName: "Emma Reed", email: "emma.reed@example.com", password: "password123", role: "ADMIN"},
-    {id:2, fullName: "James Holt", email: "james.holt@example.com", password: "password456", role: "EDUCATOR"},
-    {id:3, fullName: "Sophie Knight", email: "sophie.knight@example.com", password: "password789", role: "EDUCATOR"}
-]
-
-
-
-
-function load(key, startValue){
-    const saved = localStorage.getItem(key);
-    if(saved == null){
-        return startValue;
-    }
-    return JSON.parse(saved);
+let state;
+async function api(url, method="GET", data){
+    const response = await fetch(url, {method, headers:{"Content-Type":"application/json"}, body:JSON.stringify(data)});
+    const result = await response.json();
+    if(!response.ok) throw new Error(result.message || "Request failed.");
+    return result;
 }
-
-
-function save(key, value){
-    localStorage.setItem(key, JSON.stringify(value));
-
-}
-
-
+window.addEventListener("unhandledrejection", event => {
+    showMessage("Action failed", event.reason.message || "Try again.");
+});
 
 function showMessage(title, text, color){
-    const box = document.querySelector("#page-message");
+    let box = document.querySelector("#page-message");
+    if(!box){box=document.createElement("div"); document.body.prepend(box);}
     box.replaceChildren();
     const bold = document.createElement("b");
     bold.textContent = title;
@@ -78,24 +59,17 @@ function today(){
 
 function childFromUrl(){
     const id = Number(new URLSearchParams(location.search).get("id"));
-    const children = load("children", START_CHILDREN);
+    const children = state.children;
     return children.find((child) => child.id === id);
 }
 
 
 function setupSignin(){
     const form = document.querySelector("#signin-form");
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(form));
-        const email = data.email.trim().toLowerCase();
-        const users = load("users", START_USERS);
-        const user = users.find((u) => u.email.toLowerCase() === email && u.password === data.password);
-        if(!user){
-            showMessage("Sign in failed", "Invalid email or password. Try again.");
-            return;
-        }
-        save("currentUser", {id:user.id, fullName:user.fullName, role:user.role});
+        await api("/api/login","POST",data);
         location.href = "Registry.html";
     });
 }
@@ -104,22 +78,14 @@ function setupSignin(){
 
 function setupRegister(){
     const form = document.querySelector("#register-form");
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(form));
         if(data.password !== data.confirmPassword){
             showMessage("Passwords do not match", "Type the same password in both fields.");
             return;
         }
-        const email = data.email.trim().toLowerCase();
-        const users = load("users", START_USERS);
-        const user = users.find((u) => u.email.toLowerCase() === email);
-        if(user){
-            showMessage("Account already exists", "This email is already registered. Sign in instead.");
-            return;
-        }
-        users.push({id: nextId(users), fullName: data.fullName.trim(), email: email, password: data.password, role: "EDUCATOR"});
-        save("users", users);
+        await api("/api/register","POST",data);
         location.href = "Signin.html";
     });
 }
@@ -133,7 +99,7 @@ function setupRegistry(){
     const count = document.querySelector("#registry-count");
     function render(){
         const text = search.value.trim().toLowerCase();
-        let children = load("children", START_CHILDREN);
+        let children = state.children;
         children = children.filter((child) => (child.fullName + " " + child.guardianName).toLowerCase().includes(text));
         if(group.value !== "all"){
             children = children.filter((child) => child.groupId === group.value);
@@ -174,7 +140,8 @@ function setupRegistry(){
         }
         if(children.length === 0){
             count.textContent = "";
-            showMessage("No results", "No children match. Clear the filters and try again.", "green");
+            if(state.children.length) showMessage("No results", "Clear the filters and try again.", "green");
+            else showMessage("The registry is empty", currentUser().role === "ADMIN" ? "Add the first child to get started." : "No records have been added yet.", "green");
         }else{
             count.textContent = "Showing " + children.length + " children";
             hideMessage();
@@ -191,28 +158,15 @@ function setupRegistry(){
 function setupChildForm(child){
     const form = document.querySelector("#child-form");
     form.birthdate.max = today();
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
         event.preventDefault();
         const data = Object.fromEntries(new FormData(form));
         if(data.birthdate > today()){
             showMessage("Invalid birth date", "Choose a birth date that is today or earlier.");
             return;
         }
-        const children = load("children", START_CHILDREN);
-        if(child){
-            data.id = child.id;
-            const index = children.findIndex((c) => c.id === child.id);
-            children[index] = data;
-        }else{
-            data.id = nextId(children);
-            children.push(data);
-        }
-        try{
-            save("children", children);
-        }catch(error){
-            showMessage("Save failed", "Your entries are still here. Try saving again.");
-            return;
-        }
+        const saved = await api("/api/admin/children" + (child ? "/"+child.id : ""),child ? "PUT" : "POST",data);
+        data.id = saved.id;
         location.href = "Childdetail.com.html?id=" + data.id;
     });
 }
@@ -226,6 +180,7 @@ function setupAdd(){
 function setupEdit(){
     const child = childFromUrl();
     if(!child){
+        for(const control of document.querySelectorAll("#child-form, #edit-child, #delete-child, #confirm-delete, #cancel-delete")) control.hidden = true;
         showMessage("Child not found", "Go back to the registry and choose a child.");
         return;
     }
@@ -246,6 +201,7 @@ function setupEdit(){
 function setupDetails(){
     const child = childFromUrl();
     if(!child){
+        for(const control of document.querySelectorAll("#child-form, #edit-child, #delete-child, #confirm-delete, #cancel-delete")) control.hidden = true;
         showMessage("Child not found", "Go back to the registry and choose a child.");
         return;
     }
@@ -269,6 +225,7 @@ function setupDetails(){
 function setupDelete(){
     const child = childFromUrl();
     if(!child){
+        for(const control of document.querySelectorAll("#child-form, #edit-child, #delete-child, #confirm-delete, #cancel-delete")) control.hidden = true;
         showMessage("Child not found", "Go back to the registry and choose a child.");
         return;
     }
@@ -276,19 +233,19 @@ function setupDelete(){
     document.querySelector("#cancel-delete").addEventListener("click", () => {
         location.href = "Childdetail.com.html?id=" + child.id;
     });
-    document.querySelector("#confirm-delete").addEventListener("click", () => {
-        const children = load("children", START_CHILDREN).filter((c) => c.id !== child.id);
-        save("children", children);
+    document.querySelector("#confirm-delete").addEventListener("click", async () => {
+        await api("/api/admin/children/"+child.id,"DELETE");
         location.href = "Registry.html";
     });
 }
 
 
 function setupStatistics(){
-    const children = load("children", START_CHILDREN);
-    const users = load("users", START_USERS);
+    const children = state.children;
+
     const enrolled = children.filter((child) => child.status === "Enrolled").length;
-    document.querySelector("#count-users").textContent = users.length;
+    document.querySelector("#count-users").textContent = state.stats.users;
+    document.querySelector("#wait-days").textContent = state.stats.days ?? "No children waiting";
     document.querySelector("#count-enrolled").textContent = enrolled;
     document.querySelector("#count-waitlisted").textContent = children.length - enrolled;
 
@@ -309,7 +266,7 @@ function setupStatistics(){
 
 
 function setupRoles(){
-    const users = load("users", START_USERS);
+    const users = state.users;
     const list = document.querySelector("#staff-rows");
     const template = document.querySelector("#staff-row");
     for(const user of users){
@@ -317,20 +274,19 @@ function setupRoles(){
         row.querySelector(".staff-name").textContent = user.fullName;
         const select = row.querySelector("select");
         select.value = user.role;
-        row.querySelector("button").addEventListener("click", () => {
-            user.role = select.value;
-            save("users", users);
+        if(user.id === currentUser().id){
+            select.disabled = true;
+            row.querySelector("button").disabled = true;
+        }
+        row.querySelector("button").addEventListener("click", async () => {
+            await api("/api/admin/staff/"+user.id,"PUT",{role:select.value});
+            user.role=select.value;
             let roleName = "Educator";
             if(user.role === "ADMIN"){
                 roleName = "Administrator";
             }
             showMessage("Role saved", user.fullName + " is now " + roleName + ".", "green");
-            const me = currentUser();
-            if(me.id === user.id){
-                me.role = user.role;
-                save("currentUser", me);
-                location.reload();
-            }
+
         });
         list.append(row);
     }
@@ -338,7 +294,7 @@ function setupRoles(){
 
 
 function currentUser(){
-    return load("currentUser", null);
+    return state?.user;
 }
 
 
@@ -355,8 +311,8 @@ function applyRole(user){
             subtitle.textContent = subtitle.dataset.educatorText;
         }
     }
-    document.querySelector("#signout").addEventListener("click", () => {
-        localStorage.removeItem("currentUser");
+    document.querySelector("#signout").addEventListener("click", async () => {
+        await api("/api/logout","POST",{});
         location.href = "Signin.html";
     });
 }
@@ -375,8 +331,9 @@ const PAGES = {
 };
 
 
-function start(){
+async function start(){
     const page = document.body.dataset.page;
+    if(page !== "signin" && page !== "register") state=await api("/api/state");
     const user = currentUser();
     if(page !== "signin" && page !== "register"){
         if(!user){
