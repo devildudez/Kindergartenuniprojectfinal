@@ -8,66 +8,75 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
   <script src="script.js" defer></script>
-<link rel="stylesheet" href="/bootstrap.css">
+  <link rel="stylesheet" href="/bootstrap.css">
   <link rel="stylesheet" href="/theme.css">
 </head>
-<body data-page="statistics" style="display:flex; margin:0; background-color:#F5F3FC; font-family:Inter, Arial, sans-serif;">
+<body data-page="statistics" style="display:flex; min-height:100vh; margin:0; background-color:#F5F3FC; font-family:Inter, Arial, sans-serif;">
 <aside style="width:220px; min-height:100vh; flex-shrink:0; background-color:#EBE7F8; display:flex; flex-direction:column; box-sizing:border-box; padding-bottom:28px;">
-
   <p style="margin:26px 0 0 24px; font-size:23px; line-height:28px; font-weight:bold; color:#4C3978;">Sprout House</p>
   <p style="margin:8px 0 36px 24px; font-size:11px; line-height:13px; font-weight:bold; color:#705B98;">NURSERY STAFF PORTAL</p>
-
-  <button type="button" onclick="location.href='Registry.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding:0 0 0 12px; text-align:left; border:none; border-radius:6px; font-family:Inter, Arial, sans-serif; font-size:16px; font-weight:bold; cursor:pointer; background-color:transparent; color:#4C3978;">Children</button>
-
-  <button type="button" onclick="location.href='Statistics.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding:0 0 0 12px; text-align:left; border:none; border-radius:6px; font-family:Inter, Arial, sans-serif; font-size:16px; font-weight:bold; cursor:pointer; background-color:#7567AD; color:white;">Statistics</button>
-
-  <button type="button" data-admin-only onclick="location.href='Accounts&Roles.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding:0 0 0 12px; text-align:left; border:none; border-radius:6px; font-family:Inter, Arial, sans-serif; font-size:16px; font-weight:bold; cursor:pointer; background-color:transparent; color:#4C3978;">Accounts &amp; Roles</button>
-
-  <button type="button" onclick="location.href='AbouttheAuthor.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding:0 0 0 12px; text-align:left; border:none; border-radius:6px; font-family:Inter, Arial, sans-serif; font-size:16px; font-weight:bold; cursor:pointer; background-color:transparent; color:#4C3978;">About the Author</button>
-
+  <button type="button" onclick="location.href='Registry.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding:0 0 0 12px; text-align:left; border:none; border-radius:10px; font-family:Inter, Arial, sans-serif; font-size:16px; font-weight:bold; cursor:pointer; background-color:#D9D0F1; color:#554B83;">Children</button>
+  <button type="button" onclick="location.href='Statistics.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding:0 0 0 12px; text-align:left; border:none; border-radius:10px; font-family:Inter, Arial, sans-serif; font-size:16px; font-weight:bold; cursor:pointer; background-color:#D9D0F1; color:#554B83;">Statistics</button>
+  <button type="button" data-admin-only onclick="location.href='Accounts&Roles.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding:0 0 0 12px; text-align:left; border:none; border-radius:10px; font-family:Inter, Arial, sans-serif; font-size:16px; font-weight:bold; cursor:pointer; background-color:#D9D0F1; color:#554B83;">Accounts &amp; Roles</button>
+  <button type="button" onclick="location.href='AbouttheAuthor.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding:0 0 0 12px; text-align:left; border:none; border-radius:10px; font-family:Inter, Arial, sans-serif; font-size:16px; font-weight:bold; cursor:pointer; background-color:#D9D0F1; color:#554B83;">About the Author</button>
   <p id="current-role" style="margin:auto 0 10px 24px; font-size:14px; line-height:18px; font-weight:bold; color:#705B98;"></p>
-  <button id="signout" type="button" style="width:172px; margin-left:24px; height:42px; border:none; border-radius:6px; color:white; font-family:Inter, Arial, sans-serif; font-size:14px; font-weight:bold; cursor:pointer; background-color:#7567AD;">Sign out</button>
-
+  <button id="signout" type="button" style="width:172px; margin-left:24px; height:42px; border:none; border-radius:10px; color:#554B83; font-family:Inter, Arial, sans-serif; font-size:14px; font-weight:bold; cursor:pointer; background-color:#D9D0F1;">Sign out</button>
 </aside>
 
-<section style="width:922px; margin:29px 0 29px 28px; flex-shrink:0;">
+<main style="width:922px; margin:29px 0 32px 28px; flex-shrink:0;">
+  <header style="display:flex; align-items:center; justify-content:space-between; min-height:112px; padding:20px 25px; box-sizing:border-box; background:#EBE7F8; border:1px solid #E3DEF1; border-radius:18px;">
+    <div>
+      <p style="margin:0 0 5px; color:#705B98; font-size:12px; font-weight:bold; letter-spacing:.12em;">OVERVIEW</p>
+      <h1 style="margin:0; font-size:34px; line-height:42px; color:#6D9FD8; font-weight:bold;">Statistics</h1>
+      <p style="margin:3px 0 0; color:#705B98; font-size:14px;">A quick look at nursery enrolment and staff accounts.</p>
+    </div>
+    <img src="Teddy.png" alt="Teddy bear" style="width:76px; height:68px; object-fit:contain;">
+  </header>
 
-  <div style="position:relative; height:114px; background-color:#EBE7F8; border-radius:16px; padding:17px 23px; box-sizing:border-box;">
-    <h1 style="margin:0; font-size:34px; line-height:44px; color:#4C3978;">Statistics</h1>
-    <p style="margin:5px 0 0; font-size:15px; line-height:20px; color:#705B98;">Nursery enrolment and workspace accounts.</p>
-    <img src="Teddy.png" alt="Teddy bear" style="position:absolute; left:810px; top:19px; width:84px; height:72px;">
+  <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:14px; margin-top:22px;">
+    <article style="min-height:120px; padding:17px 19px; box-sizing:border-box; background:#FFFEFE; border:1px solid #E8E2F3; border-top:4px solid #B7A9DF; border-radius:14px; box-shadow:0 5px 16px rgba(80,68,125,.05);">
+      <p style="margin:0; color:#705B98; font-size:14px; font-weight:bold;">User accounts</p>
+      <p id="count-users" style="margin:11px 0 0; color:#554B83; font-size:34px; line-height:38px; font-weight:bold;">0</p>
+    </article>
+    <article style="min-height:120px; padding:17px 19px; box-sizing:border-box; background:#FFFEFE; border:1px solid #E8E2F3; border-top:4px solid #A9C6EA; border-radius:14px; box-shadow:0 5px 16px rgba(80,68,125,.05);">
+      <p style="margin:0; color:#705B98; font-size:14px; font-weight:bold;">Enrolled children</p>
+      <p id="count-enrolled" style="margin:11px 0 0; color:#554B83; font-size:34px; line-height:38px; font-weight:bold;">0</p>
+    </article>
+    <article style="min-height:120px; padding:17px 19px; box-sizing:border-box; background:#FFFEFE; border:1px solid #E8E2F3; border-top:4px solid #D5C9ED; border-radius:14px; box-shadow:0 5px 16px rgba(80,68,125,.05);">
+      <p style="margin:0; color:#705B98; font-size:14px; font-weight:bold;">Waitlisted children</p>
+      <p id="count-waitlisted" style="margin:11px 0 0; color:#554B83; font-size:34px; line-height:38px; font-weight:bold;">0</p>
+    </article>
   </div>
 
-  <div style="display:flex; gap:10px; margin-top:28px;">
-    <div style="width:300px; height:106px; padding:15px 18px 0; box-sizing:border-box; background-color:#FFFEFE; border-radius:12px;">
-      <p style="margin:0; font-size:15px; line-height:18px; font-weight:bold; color:#4C3978;">User accounts</p>
-      <p id="count-users" style="margin:8px 0 0; font-size:33px; line-height:39px; font-weight:bold; color:#4C3978;">0</p>
-    </div>
-    <div style="width:300px; height:106px; padding:15px 18px 0; box-sizing:border-box; background-color:#FFFEFE; border-radius:12px;">
-      <p style="margin:0; font-size:15px; line-height:18px; font-weight:bold; color:#4C3978;">Enrolled children</p>
-      <p id="count-enrolled" style="margin:8px 0 0; font-size:33px; line-height:39px; font-weight:bold; color:#4C3978;">0</p>
-    </div>
-    <div style="width:300px; height:106px; padding:15px 18px 0; box-sizing:border-box; background-color:#FFFEFE; border-radius:12px;">
-      <p style="margin:0; font-size:15px; line-height:18px; font-weight:bold; color:#4C3978;">Waitlisted children</p>
-      <p id="count-waitlisted" style="margin:8px 0 0; font-size:33px; line-height:39px; font-weight:bold; color:#4C3978;">0</p>
-    </div>
-  </div>
+  <div style="display:grid; grid-template-columns:1.75fr 1fr; gap:16px; margin-top:18px; align-items:stretch;">
+    <section style="min-height:250px; padding:22px 23px; box-sizing:border-box; background:#FFFEFE; border:1px solid #E8E2F3; border-radius:14px; box-shadow:0 5px 16px rgba(80,68,125,.05);">
+      <h2 style="margin:0; color:#6D9FD8; font-size:21px; line-height:27px; font-weight:bold;">Children by group</h2>
+      <p style="margin:4px 0 23px; color:#8879A8; font-size:13px;">Current group enrolment</p>
+      <div style="display:flex; align-items:center; gap:14px; margin-top:17px;">
+        <p style="width:92px; margin:0; color:#554B83; font-size:14px; font-weight:bold;">Acorns</p>
+        <div style="flex:1; height:12px; overflow:hidden; background:#F0EDF7; border-radius:99px;"><div id="bar-acorns" style="width:0%; height:100%; background:#B7A9DF; border-radius:99px; transition:width 300ms ease;"></div></div>
+        <p id="count-acorns" style="width:26px; margin:0; color:#554B83; text-align:right; font-size:14px; font-weight:bold;">0</p>
+      </div>
+      <div style="display:flex; align-items:center; gap:14px; margin-top:23px;">
+        <p style="width:92px; margin:0; color:#554B83; font-size:14px; font-weight:bold;">Sunflowers</p>
+        <div style="flex:1; height:12px; overflow:hidden; background:#F0EDF7; border-radius:99px;"><div id="bar-sunflowers" style="width:0%; height:100%; background:#A9C6EA; border-radius:99px; transition:width 300ms ease;"></div></div>
+        <p id="count-sunflowers" style="width:26px; margin:0; color:#554B83; text-align:right; font-size:14px; font-weight:bold;">0</p>
+      </div>
+    </section>
 
-  <div style="margin-top:25px; height:280px; padding:22px 24px 0; box-sizing:border-box; background-color:#FFFEFE; border-radius:12px;">
-    <h2 style="margin:0; font-size:25px; line-height:29px; color:#4C3978;">Children by group</h2>
-    <div style="display:flex; align-items:center; height:30px; margin-top:33px;">
-      <p style="width:150px; margin:0; font-size:16px; color:#4C3978;">Acorns</p>
-      <div id="bar-acorns" style="width:0; height:30px; background-color:#EBE7F8; border-radius:4px;"></div>
-      <p id="count-acorns" style="margin:0 0 0 13px; font-size:17px; font-weight:bold; color:#4C3978;">0</p>
-    </div>
-    <div style="display:flex; align-items:center; height:30px; margin-top:28px;">
-      <p style="width:150px; margin:0; font-size:16px; color:#4C3978;">Sunflowers</p>
-      <div id="bar-sunflowers" style="width:0; height:30px; background-color:#EBE7F8; border-radius:4px;"></div>
-      <p id="count-sunflowers" style="margin:0 0 0 13px; font-size:17px; font-weight:bold; color:#4C3978;">0</p>
-    </div>
+    <section style="display:flex; flex-direction:column; justify-content:space-between; min-height:250px; padding:22px; box-sizing:border-box; background:#EEE9F8; border:1px solid #E3DEF1; border-radius:14px;">
+      <div>
+        <p style="margin:0; color:#705B98; font-size:12px; font-weight:bold; letter-spacing:.1em;">WAITING LIST</p>
+        <h2 style="margin:10px 0 0; color:#6D9FD8; font-size:20px; line-height:26px; font-weight:bold;">Average wait</h2>
+      </div>
+      <div style="display:flex; align-items:baseline; gap:7px;">
+        <strong id="wait-days" style="color:#554B83; font-size:32px; line-height:38px;">0</strong>
+        <span id="wait-unit" style="color:#705B98; font-size:14px;">days</span>
+      </div>
+      <p style="margin:0; color:#705B98; font-size:13px; line-height:19px;">Average time children spend on the current waiting list.</p>
+    </section>
   </div>
-
-<p class="mt-3">Average time on the current waiting list (days): <strong id="wait-days"></strong></p></section>
+</main>
 
 </body>
 </html>

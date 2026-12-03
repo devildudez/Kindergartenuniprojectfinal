@@ -245,7 +245,8 @@ function setupStatistics(){
 
     const enrolled = children.filter((child) => child.status === "Enrolled").length;
     document.querySelector("#count-users").textContent = state.stats.users;
-    document.querySelector("#wait-days").textContent = state.stats.days ?? "No children waiting";
+    document.querySelector("#wait-days").textContent = state.stats.days ?? "—";
+    document.querySelector("#wait-unit").hidden = state.stats.days == null;
     document.querySelector("#count-enrolled").textContent = enrolled;
     document.querySelector("#count-waitlisted").textContent = children.length - enrolled;
 
@@ -260,7 +261,7 @@ function setupStatistics(){
         const inGroup = children.filter((child) => child.groupId === groupId).length;
         const name = GROUPS[groupId].toLowerCase();
         document.querySelector("#count-" + name).textContent = inGroup;
-        document.querySelector("#bar-" + name).style.width = (inGroup / max) * 450 + "px";
+        document.querySelector("#bar-" + name).style.width = (inGroup / max) * 100 + "%";
     }
 }
 
