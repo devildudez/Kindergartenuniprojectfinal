@@ -1,0 +1,196 @@
+:root {
+  color-scheme: light;
+  --page: #f5f3fc;
+  --panel: #fffefe;
+  --lavender: #ebe7f8;
+  --lavender-strong: #7567ad;
+  --lavender-dark: #554b83;
+  --blue: #eaf3ff;
+  --blue-strong: #748fca;
+  --ink: #4c3978;
+  --muted: #705b98;
+  --line: #e3def1;
+  --danger: #a6536b;
+}
+
+body {
+  min-height: 100vh;
+  color: var(--ink) !important;
+  background: var(--page) !important;
+  font-family: Inter, Arial, sans-serif !important;
+}
+
+/* Recolor the existing inline palette without changing page behavior. */
+[style*="#E4EDDA"] {
+  background-color: var(--lavender) !important;
+  background: var(--lavender) !important;
+}
+
+[style*="#F8F4EB"] {
+  background-color: #f1f5ff !important;
+  background: #f1f5ff !important;
+}
+
+[style*="#FFFDF9"] {
+  background-color: var(--panel) !important;
+  background: var(--panel) !important;
+  box-shadow: 0 12px 30px rgba(80, 68, 125, 0.08);
+}
+
+[style*="background-color:#284D36"],
+[style*="background:#284D36"] {
+  background-color: var(--lavender-strong) !important;
+  background: var(--lavender-strong) !important;
+}
+
+[style*="color:#284D36"] {
+  color: var(--ink) !important;
+}
+
+[style*="background-color:#536C54"],
+[style*="background:#536C54"] {
+  background-color: var(--blue-strong) !important;
+  background: var(--blue-strong) !important;
+}
+
+[style*="color:#54645A"] {
+  color: var(--muted) !important;
+}
+
+[style*="color:#758478"] {
+  color: #806bb0 !important;
+}
+
+[style*="#F7E5DC"] {
+  background-color: #fff0f2 !important;
+  background: #fff0f2 !important;
+}
+
+[style*="#9A3439"] {
+  background-color: var(--danger) !important;
+  background: var(--danger) !important;
+}
+
+[style*="#DCE7D5"],
+[style*="#A8B9A1"] {
+  border-color: var(--line) !important;
+  color: var(--lavender-strong) !important;
+}
+
+button,
+.btn {
+  border-radius: 10px !important;
+  transition: background-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
+}
+
+button:hover,
+.btn:hover {
+  filter: brightness(0.97);
+  transform: translateY(-1px);
+}
+
+button:focus-visible,
+.btn:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid rgba(117, 103, 173, 0.28) !important;
+  outline-offset: 2px;
+}
+
+input,
+select {
+  border: 1px solid var(--line) !important;
+  border-radius: 9px !important;
+  color: var(--ink) !important;
+}
+
+input:focus,
+select:focus {
+  border-color: var(--lavender-strong) !important;
+  box-shadow: 0 0 0 3px rgba(117, 103, 173, 0.12) !important;
+}
+
+table th,
+table td {
+  border-color: var(--line) !important;
+}
+
+body[data-page="signin"] > div,
+body[data-page="register"] > div {
+  width: min(1200px, 100%) !important;
+  margin: 0 auto;
+}
+
+body[data-page="signin"] aside,
+body[data-page="register"] aside {
+  background: linear-gradient(145deg, #e8e3f7 0%, #e6f0ff 100%) !important;
+}
+
+body[data-page="signin"] section,
+body[data-page="register"] section {
+  border: 1px solid rgba(227, 222, 241, 0.8);
+  box-shadow: 0 18px 48px rgba(80, 68, 125, 0.1);
+}
+
+body[data-page="signin"] h1,
+body[data-page="register"] h1,
+body[data-page="registry"] h1,
+body[data-page="add"] h1,
+body[data-page="edit"] h1,
+body[data-page="details"] h1,
+body[data-page="delete"] h1,
+body[data-page="statistics"] h1,
+body[data-page="roles"] h1,
+body[data-page="about"] h1 {
+  letter-spacing: -0.035em;
+}
+
+#page-message {
+  border: 1px solid rgba(166, 83, 107, 0.12);
+}
+
+@media (max-width: 900px) {
+  body[data-page="signin"],
+  body[data-page="register"] {
+    display: block !important;
+    padding: 18px !important;
+    box-sizing: border-box;
+  }
+
+  body[data-page="signin"] > div,
+  body[data-page="register"] > div {
+    min-height: 0 !important;
+    flex-direction: column;
+    align-items: center !important;
+    gap: 18px;
+  }
+
+  body[data-page="signin"] aside,
+  body[data-page="register"] aside {
+    width: min(100%, 606px) !important;
+    height: auto !important;
+    min-height: 190px;
+    margin: 0 !important;
+    padding: 22px;
+    box-sizing: border-box;
+  }
+
+  body[data-page="signin"] aside img,
+  body[data-page="register"] aside img {
+    margin-top: 0 !important;
+  }
+
+  body[data-page="signin"] aside p,
+  body[data-page="register"] aside p {
+    margin-right: 0 !important;
+  }
+
+  body[data-page="signin"] section,
+  body[data-page="register"] section {
+    width: min(100%, 606px) !important;
+    height: auto !important;
+    min-height: 0;
+    margin: 0 !important;
+    padding: 28px !important;
+  }
+}

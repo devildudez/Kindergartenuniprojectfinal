@@ -67,13 +67,13 @@ app.post('/api/login',async(req,res)=>{
     await rows("INSERT INTO sessions VALUES($1,$2,now()+interval '8 hours')",[hash(token),user.id]);
     res.cookie('sid',token,{httpOnly:true,sameSite:'strict',maxAge:28800000}).json({ok:true});
 });
-const publicPaths=new Set(["/AbouttheAuthor.html", "/Accounts&Roles.html", "/AddChild.html", "/Childdetail.com.html", "/Edit.html", "/Register.html", "/Registry.html", "/Signin.html", "/Statistics.html", "/Teddy.png", "/deletechild.html", "/script.js", "/bootstrap.css"]);
+const publicPaths=new Set(["/AbouttheAuthor.html", "/Accounts&Roles.html", "/AddChild.html", "/Childdetail.com.html", "/Edit.html", "/Register.html", "/Registry.html", "/Signin.html", "/Statistics.html", "/Teddy.png", "/deletechild.html", "/script.js", "/bootstrap.css", "/theme.css"]);
 const adminPages=['/AddChild.html','/Edit.html','/deletechild.html','/Accounts&Roles.html'];
 app.get('/',(req,res)=>res.redirect(req.user?'/Registry.html':'/Signin.html'));
 app.use((req,res,next)=>{
     if (!req.path.startsWith("/api/") && !/^\/[A-Za-z0-9.&% -]+$/.test(req.path)) return res.sendStatus(404);
     if (!req.path.startsWith("/api/") && !publicPaths.has(decodeURIComponent(req.path))) return res.sendStatus(404);
-    if(['/Signin.html','/Register.html','/Teddy.png','/script.js','/bootstrap.css'].includes(req.path)) return next();
+    if(['/Signin.html','/Register.html','/Teddy.png','/script.js','/bootstrap.css','/theme.css'].includes(req.path)) return next();
     if(!req.user) return req.path.startsWith('/api/')?res.status(401).json({message:'Sign in first.'}):res.redirect('/Signin.html');
     if((adminPages.includes(decodeURIComponent(req.path)) || req.path.startsWith('/api/admin/')) && req.user.role!=='ADMIN') return res.status(403).send(req.path.startsWith('/api/')?{message:'Administrator access required.'}:'Administrator access required.');
     next();
