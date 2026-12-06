@@ -2,28 +2,70 @@ import express from 'express';
 import {PGlite} from '@electric-sql/pglite';
 import {Pool} from 'pg';
 import {randomBytes, scryptSync, timingSafeEqual, createHash} from 'node:crypto';
-import {readFile,writeFile} from 'node:fs/promises';
-const db = process.env.DATABASE_URL ? new Pool({connectionString:process.env.DATABASE_URL}) : new PGlite(process.env.DATA_DIR || './data');
-await db.query('SELECT 1');
+import {readFile,writeFile,readdir} from 'node:fs/promises';
+import {basename,dirname,join} from 'node:path';
+const externalDatabase=Boolean(process.env.DATABASE_URL);
+let db=externalDatabase ? new Pool({connectionString:process.env.DATABASE_URL}) : new PGlite(process.env.DATA_DIR || './data');
+try{
+    await db.query('SELECT 1');
+}catch(error){
+    if(externalDatabase) throw error;
+    const damagedDir=process.env.DATA_DIR || './data';
+    console.error('Could not open the local PGlite database at '+damagedDir+'.');
+    console.error('The original database has been left in place. Trying a separate recovery database.');
+    try{await db.close()}catch{}
+    const recoveryBase=process.env.RECOVERY_DATA_DIR || damagedDir+'-recovery';
+    const recoveryParent=dirname(recoveryBase);
+    const recoveryPrefix=basename(recoveryBase)+'-';
+    const priorRecoveryDirs=(await readdir(recoveryParent,{withFileTypes:true}))
+        .filter(entry=>entry.isDirectory() && entry.name.startsWith(recoveryPrefix))
+        .map(entry=>join(recoveryParent,entry.name)).sort().reverse();
+    let recovered=false;
+    for(const recoveryDir of [ ...priorRecoveryDirs,recoveryBase ]){
+        db=new PGlite(recoveryDir);
+        try{
+            await db.query('SELECT 1');
+            recovered=true;
+            console.error('Using recovery database at '+recoveryDir+'.');
+            break;
+        }catch(recoveryError){
+            console.error('Recovery database at '+recoveryDir+' is unusable; leaving it in place.');
+            try{await db.close()}catch{}
+        }
+    }
+    if(!recovered){
+        const recoveryDir=recoveryBase+'-'+Date.now()+'-'+randomBytes(3).toString('hex');
+        console.error('Starting with a new empty database at '+recoveryDir+'.');
+        db=new PGlite(recoveryDir);
+        await db.query('SELECT 1');
+    }
+}
 for(const statement of (await readFile(new URL('schema.sql',import.meta.url),'utf8')).split(';')){
     if(statement.trim()) await db.query(statement.trim());
 }
-const rows = async (sql,args=[]) => (await db.query(sql,args)).rows;
-const first = async (sql,args=[]) => (await rows(sql,args))[0];
+const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
+const first = async (sql, args = []) => (await rows(sql, args))[0];
+const groupConstraint = await first(
+    'SELECT 1 FROM pg_constraint WHERE conname=$1 AND conrelid=$2::regclass',
+    ['children_group_id_fkey', 'children']
+);
+if (!groupConstraint) {
+    await rows('ALTER TABLE children ADD CONSTRAINT children_group_id_fkey FOREIGN KEY(group_id) REFERENCES groups(id)');
+}
 const hash = value => createHash('sha256').update(value).digest('hex');
 function passwordHash(password,salt=randomBytes(16).toString('hex')){
     return salt + ':' + scryptSync(password,salt,64).toString('hex');
 }
-function requireValue(test,message,status=400){
-    if (!test) throw Object.assign(new Error(message),{status});
+function requireValue(test, message, status = 400) {
+    if (!test) throw Object.assign(new Error(message), {status});
 }
-function field(value,label){
-    requireValue(typeof value==='string' && value.trim().length>0 && value.length<=200,'Check '+label+'.');
+function field(value, label) {
+    requireValue(typeof value === 'string' && value.trim().length > 0 && value.length <= 200, 'Check ' + label + '.');
     return value.trim();
 }
-function emailAddress(value){
-    const email=field(value,'email').toLowerCase();
-    requireValue(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email),'Invalid email.');
+function emailAddress(value) {
+    const email = field(value, 'email').toLowerCase();
+    requireValue(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Invalid email.');
     return email;
 }
 async function loadAdminPassword(){
@@ -41,41 +83,65 @@ async function loadAdminPassword(){
 const adminPassword=await loadAdminPassword();
 requireValue(adminPassword.length>=8,'Administrator password must contain eight characters.');
 await rows("INSERT INTO staff(name,email,digest,role) VALUES ('Administrator','admin@sprout.local',$1,'ADMIN') ON CONFLICT(email) DO UPDATE SET digest=EXCLUDED.digest,role='ADMIN'",[passwordHash(adminPassword)]);
-console.log('Admin login: admin@sprout.local');
-console.log('Admin password:',adminPassword);
 const app=express();
 app.enable("case sensitive routing");
 app.use(express.json({limit:'16kb'}));
-app.use(async(req,res,next)=>{
-    const token=(req.headers.cookie||'').match(/(?:^|;\s*)sid=([a-f0-9]{64})(?:;|$)/)?.[1];
-    if(token) req.user=await first('SELECT u.id,u.name AS "fullName",u.role FROM staff u JOIN sessions s ON s.staff_id=u.id WHERE s.token=$1 AND s.expires>now()',[hash(token)]);
-    req.token=token;
-    res.set('Cache-Control','no-store');
+app.use(async (req, res, next) => {
+    const token = (req.headers.cookie || '').match(/(?:^|;\s*)sid=([a-f0-9]{64})(?:;|$)/)?.[1];
+    if (token) {
+        req.user = await first(
+            'SELECT u.id,u.name AS "fullName",u.role FROM staff u JOIN sessions s ON s.staff_id=u.id WHERE s.token=$1 AND s.expires>now()',
+            [hash(token)]
+        );
+    }
+    req.token = token;
+    res.set('Cache-Control', 'no-store');
     next();
 });
-app.post('/api/register',async(req,res)=>{
-    const {fullName,email,password}=req.body;
-    requireValue(typeof password==='string' && password.length>=8 && password.length<=128,'Use 8–128 characters for the password.');
-    await rows('INSERT INTO staff(name,email,digest) VALUES($1,$2,$3)',[field(fullName,'name'),emailAddress(email),passwordHash(password)]);
-    res.status(201).json({ok:true});
+app.post('/api/register', async (req, res) => {
+    const {fullName, email, password} = req.body;
+    requireValue(typeof password === 'string' && password.length >= 8 && password.length <= 128, 'Use 8–128 characters for the password.');
+    await rows(
+        'INSERT INTO staff(name,email,digest) VALUES($1,$2,$3)',
+        [field(fullName, 'name'), emailAddress(email), passwordHash(password)]
+    );
+    res.status(201).json({ok: true});
 });
-app.post('/api/login',async(req,res)=>{
-    const user=await first('SELECT * FROM staff WHERE email=$1',[emailAddress(req.body.email)]);
-    const password=req.body.password;
-    requireValue(typeof password==='string' && password.length<=128 && user && timingSafeEqual(Buffer.from(user.digest),Buffer.from(passwordHash(password,user.digest.split(':')[0]))),'Invalid email or password.',401);
-    const token=randomBytes(32).toString('hex');
-    await rows("INSERT INTO sessions VALUES($1,$2,now()+interval '8 hours')",[hash(token),user.id]);
-    res.cookie('sid',token,{httpOnly:true,sameSite:'strict',maxAge:28800000}).json({ok:true});
+app.post('/api/login', async (req, res) => {
+    const user = await first('SELECT * FROM staff WHERE email=$1', [emailAddress(req.body.email)]);
+    const password = req.body.password;
+    const validPassword = typeof password === 'string'
+        && password.length <= 128
+        && user
+        && timingSafeEqual(
+            Buffer.from(user.digest),
+            Buffer.from(passwordHash(password, user.digest.split(':')[0]))
+        );
+    requireValue(validPassword, 'Invalid email or password.', 401);
+
+    const token = randomBytes(32).toString('hex');
+    await rows("INSERT INTO sessions VALUES($1,$2,now()+interval '8 hours')", [hash(token), user.id]);
+    res.cookie('sid', token, {httpOnly: true, sameSite: 'strict', maxAge: 28800000}).json({ok: true});
 });
-const publicPaths=new Set(["/AbouttheAuthor.html", "/Accounts&Roles.html", "/AddChild.html", "/Childdetail.com.html", "/Edit.html", "/Register.html", "/Registry.html", "/Signin.html", "/Statistics.html", "/Teddy.png", "/deletechild.html", "/script.js", "/bootstrap.css", "/theme.css"]);
-const adminPages=['/AddChild.html','/Edit.html','/deletechild.html','/Accounts&Roles.html'];
+const pages=new Set([
+    '/AbouttheAuthor.html','/Accounts&Roles.html','/AddChild.html','/Childdetail.com.html',
+    '/Edit.html','/Groups.html','/Register.html','/Registry.html','/Signin.html',
+    '/Statistics.html','/deletechild.html'
+]);
+const publicAssets=new Set(['/Signin.html','/Register.html','/Teddy.png','/script.js','/bootstrap.css','/theme.css']);
+const adminPages=new Set(['/AddChild.html','/Edit.html','/deletechild.html','/Accounts&Roles.html']);
 app.get('/',(req,res)=>res.redirect(req.user?'/Registry.html':'/Signin.html'));
 app.use((req,res,next)=>{
-    if (!req.path.startsWith("/api/") && !/^\/[A-Za-z0-9.&% -]+$/.test(req.path)) return res.sendStatus(404);
-    if (!req.path.startsWith("/api/") && !publicPaths.has(decodeURIComponent(req.path))) return res.sendStatus(404);
-    if(['/Signin.html','/Register.html','/Teddy.png','/script.js','/bootstrap.css','/theme.css'].includes(req.path)) return next();
-    if(!req.user) return req.path.startsWith('/api/')?res.status(401).json({message:'Sign in first.'}):res.redirect('/Signin.html');
-    if((adminPages.includes(decodeURIComponent(req.path)) || req.path.startsWith('/api/admin/')) && req.user.role!=='ADMIN') return res.status(403).send(req.path.startsWith('/api/')?{message:'Administrator access required.'}:'Administrator access required.');
+    const isApi=req.path.startsWith('/api/');
+    const path=decodeURIComponent(req.path);
+    if(!isApi && !pages.has(path) && !publicAssets.has(path)) return res.sendStatus(404);
+    if(!isApi && publicAssets.has(path)) return next();
+    if(!req.user) return isApi ? res.status(401).json({message:'Sign in first.'}) : res.redirect('/Signin.html');
+    if((adminPages.has(path) || req.path.startsWith('/api/admin/')) && req.user.role!=='ADMIN'){
+        return isApi
+            ? res.status(403).json({message:'Administrator access required.'})
+            : res.status(403).send('Administrator access required.');
+    }
     next();
 });
 app.post('/api/logout',async(req,res)=>{
@@ -120,7 +186,19 @@ app.use((err,req,res,next)=>{
     res.status(status).json({message});
 });
 // on only one container app.listen(Number(process.env.PORT||8081),'127.0.0.1',()=>console.log('Open http://127.0.0.1:'+(process.env.PORT||8081)));
-app.listen(Number(process.env.PORT || 8081), '0.0.0.0', () => {
-    console.log('Server running on port ' + (process.env.PORT || 8081));//any
+const server=app.listen(Number(process.env.PORT || 8081), '0.0.0.0', () => {
+    console.log('Server running on port ' + (process.env.PORT || 8081));
+    console.log('Admin login: admin@sprout.local');
+    console.log('Admin password:', adminPassword);
 });
+let shuttingDown=false;
+async function shutdown(){
+    if(shuttingDown) return;
+    shuttingDown=true;
+    await new Promise(resolve=>server.close(resolve));
+    if(externalDatabase) await db.end();
+    else await db.close();
+}
+process.on('SIGINT',()=>shutdown().catch(error=>{console.error('Database shutdown failed.',error);process.exitCode=1}));
+process.on('SIGTERM',()=>shutdown().catch(error=>{console.error('Database shutdown failed.',error);process.exitCode=1}));
 

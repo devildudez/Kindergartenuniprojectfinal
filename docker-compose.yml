@@ -4,11 +4,7 @@ services:
     ports:
       - "8082:8081"
     environment:
-      PGHOST: db
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      PGDATABASE: sprout_house
+      DATABASE_URL: postgres://postgres:postgres@db:5432/sprout_house
     depends_on:
       db:
         condition: service_healthy

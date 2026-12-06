@@ -1,0 +1,274 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Groups | Sprout House</title>
+
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/bootstrap.css">
+    <link rel="stylesheet" href="/theme.css">
+    <script src="script.js" defer></script>
+</head>
+
+<body data-page="groups" style="display:flex; margin:0; background-color:#F5F3FC; font-family:Inter, Arial, sans-serif;">
+
+<aside style="width:220px; min-height:100vh; flex-shrink:0; background-color:#EBE7F8; display:flex; flex-direction:column; box-sizing:border-box; padding-bottom:28px;">
+
+    <p style="margin:26px 0 0 24px; font-size:23px; font-weight:bold; color:#4C3978;">Sprout House</p>
+
+    <p style="margin:8px 0 36px 24px; font-size:11px; font-weight:bold; color:#705B98;">NURSERY STAFF PORTAL</p>
+
+    <button type="button" onclick="location.href='Registry.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding-left:12px; text-align:left; border:none; border-radius:10px; font-size:16px; font-weight:bold; cursor:pointer; background-color:#D9D0F1; color:#554B83;">Children</button>
+
+    <button type="button" onclick="location.href='Groups.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding-left:12px; text-align:left; border:none; border-radius:10px; font-size:16px; font-weight:bold; cursor:pointer; background-color:#B7A9DF; color:#554B83;">Groups</button>
+
+    <button type="button" onclick="location.href='Statistics.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding-left:12px; text-align:left; border:none; border-radius:10px; font-size:16px; font-weight:bold; cursor:pointer; background-color:#D9D0F1; color:#554B83;">Statistics</button>
+
+    <button type="button" data-admin-only onclick="location.href='Accounts&Roles.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding-left:12px; text-align:left; border:none; border-radius:10px; font-size:16px; font-weight:bold; cursor:pointer; background-color:#D9D0F1; color:#554B83;">Accounts &amp; Roles</button>
+
+    <button type="button" onclick="location.href='AbouttheAuthor.html'" style="width:190px; height:42px; margin:0 0 9px 15px; padding-left:12px; text-align:left; border:none; border-radius:10px; font-size:16px; font-weight:bold; cursor:pointer; background-color:#D9D0F1; color:#554B83;">About the Author</button>
+
+    <p id="current-role" style="margin:auto 0 10px 24px; font-size:14px; font-weight:bold; color:#705B98;"></p>
+
+    <button id="signout" type="button" style="width:172px; margin-left:24px; height:42px; border:none; border-radius:10px; color:#554B83; font-size:14px; font-weight:bold; cursor:pointer; background-color:#D9D0F1;">Sign out</button>
+
+</aside>
+
+<main style="width:922px; margin:29px 0 32px 28px;">
+
+    <!-- Page header -->
+
+    <header style="display:flex; align-items:center; justify-content:space-between; min-height:112px; padding:20px 25px; box-sizing:border-box; background-color:#EBE7F8; border-radius:18px;">
+
+        <div>
+            <h1 style="margin:0; font-size:34px; color:#6D9FD8; font-weight:bold;">Groups &amp; Activities</h1>
+
+            <p style="margin:5px 0 0; font-size:15px; color:#705B98;">Explore nursery groups and their daily routines.</p>
+
+            <p style="margin:8px 0 0; font-size:12px; font-weight:bold; color:#705B98;">MONDAY – FRIDAY | 07:30 – 19:00</p>
+        </div>
+
+        <img src="Teddy.png" alt="Teddy bear" style="width:84px; height:72px; object-fit:contain;">
+
+    </header>
+
+    <div id="page-message" style="display:none; margin-top:17px; padding:14px 19px; border-radius:10px; background-color:#FFF0F2; color:#705B98;"></div>
+
+    <div style="display:flex; gap:18px; margin-top:22px;">
+
+        <!-- ACORNS GROUP -->
+
+        <section style="flex:1; min-width:0; padding:24px; background-color:#FFFEFE; border:1px solid #E8E2F3; border-top:4px solid #B7A9DF; border-radius:14px; box-shadow:0 5px 16px rgba(80,68,125,.05);">
+
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+
+                <h2 style="margin:0; color:#6D9FD8; font-size:26px; font-weight:bold;">Acorns</h2>
+
+                <span style="padding:6px 12px; background-color:#EBE7F8; color:#705B98; font-size:12px; font-weight:bold; border-radius:20px;">5–6 years</span>
+
+            </div>
+
+            <p style="margin:10px 0 20px; color:#705B98; font-size:14px; line-height:21px;">Encouraging creativity, independence, confidence and discovery through play.</p>
+
+            <div style="padding:15px; background-color:#F5F3FC; border-radius:10px;">
+
+                <p style="margin:0; color:#705B98; font-size:14px;">Enrolled children</p>
+
+                <p id="group-acorns-count" style="margin:5px 0 0; font-size:28px; font-weight:bold; color:#554B83;">—</p>
+
+            </div>
+
+            <h3 style="margin:24px 0 12px; color:#554B83; font-size:18px; font-weight:bold;">Daily Schedule</h3>
+
+            <table style="width:100%; border-collapse:collapse; font-size:14px;">
+
+                <thead>
+                <tr style="background-color:#EBE7F8; color:#554B83;">
+                    <th style="padding:12px; text-align:left; width:95px;">Time</th>
+                    <th style="padding:12px; text-align:left;">Activity</th>
+                </tr>
+                </thead>
+
+                <tbody style="color:#705B98;">
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">07:30</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Arrival &amp; Free Play</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">08:30</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Breakfast</td>
+                </tr>
+
+                <tr style="background-color:#F5F3FC;">
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">09:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Music &amp; Rhythm</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">10:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Creative Arts</td>
+                </tr>
+
+                <tr style="background-color:#F5F3FC;">
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">11:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Movement &amp; Outdoor Play</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">12:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Lunch</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">13:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Rest &amp; Quiet Time</td>
+                </tr>
+
+                <tr style="background-color:#F5F3FC;">
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">14:30</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Nature Discovery</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">15:30</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Afternoon Snack</td>
+                </tr>
+
+                <tr style="background-color:#F5F3FC;">
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">16:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Social &amp; Life Skills</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">17:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Free Play</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; font-weight:bold;">18:00–19:00</td>
+                    <td style="padding:12px;">Parent Pick-up</td>
+                </tr>
+
+                </tbody>
+
+            </table>
+
+            <button type="button" onclick="location.href='Registry.html?group=1'" style="width:100%; height:42px; margin-top:20px; border:none; border-radius:10px; background-color:#D9D0F1; color:#554B83; font-weight:bold; cursor:pointer;">View children</button>
+
+        </section>
+
+        <!-- SUNFLOWERS GROUP -->
+
+        <section style="flex:1; min-width:0; padding:24px; background-color:#FFFEFE; border:1px solid #E8E2F3; border-top:4px solid #A9C6EA; border-radius:14px; box-shadow:0 5px 16px rgba(80,68,125,.05);">
+
+            <div style="display:flex; align-items:center; justify-content:space-between;">
+
+                <h2 style="margin:0; color:#6D9FD8; font-size:26px; font-weight:bold;">Sunflowers</h2>
+
+                <span style="padding:6px 12px; background-color:#EAF3FF; color:#748FCA; font-size:12px; font-weight:bold; border-radius:20px;">3–4 years</span>
+
+            </div>
+
+            <p style="margin:10px 0 20px; color:#705B98; font-size:14px; line-height:21px;">Supporting early development through sensory play, music, movement and imagination.</p>
+
+            <div style="padding:15px; background-color:#F5F3FC; border-radius:10px;">
+
+                <p style="margin:0; color:#705B98; font-size:14px;">Enrolled children</p>
+
+                <p id="group-sunflowers-count" style="margin:5px 0 0; font-size:28px; font-weight:bold; color:#554B83;">—</p>
+
+            </div>
+
+            <h3 style="margin:24px 0 12px; color:#554B83; font-size:18px; font-weight:bold;">Daily Schedule</h3>
+
+            <table style="width:100%; border-collapse:collapse; font-size:14px;">
+
+                <thead>
+                <tr style="background-color:#EAF3FF; color:#554B83;">
+                    <th style="padding:12px; text-align:left; width:95px;">Time</th>
+                    <th style="padding:12px; text-align:left;">Activity</th>
+                </tr>
+                </thead>
+
+                <tbody style="color:#705B98;">
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">07:30</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Arrival &amp; Free Play</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">08:30</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Breakfast</td>
+                </tr>
+
+                <tr style="background-color:#F1F5FF;">
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">09:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Music &amp; Movement</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">10:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Sensory &amp; Creative Play</td>
+                </tr>
+
+                <tr style="background-color:#F1F5FF;">
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">11:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Mini Gym &amp; Outdoor Play</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">12:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Lunch</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">13:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Nap Time</td>
+                </tr>
+
+                <tr style="background-color:#F1F5FF;">
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">14:30</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Storytime</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">15:30</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Afternoon Snack</td>
+                </tr>
+
+                <tr style="background-color:#F1F5FF;">
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">16:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Nature &amp; Social Play</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1; font-weight:bold;">17:00</td>
+                    <td style="padding:12px; border-bottom:1px solid #E3DEF1;">Free Play</td>
+                </tr>
+
+                <tr>
+                    <td style="padding:12px; font-weight:bold;">18:00–19:00</td>
+                    <td style="padding:12px;">Parent Pick-up</td>
+                </tr>
+
+                </tbody>
+
+            </table>
+
+            <button type="button" onclick="location.href='Registry.html?group=2'" style="width:100%; height:42px; margin-top:20px; border:none; border-radius:10px; background-color:#D9D0F1; color:#554B83; font-weight:bold; cursor:pointer;">View children</button>
+
+        </section>
+
+    </div>
+
+    <p style="margin:18px 0 0; font-size:12px; color:#8879A8; text-align:center;">Daily activities may be adapted according to children's needs and weather conditions.</p>
+
+</main>
+
+</body>
+</html>

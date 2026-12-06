@@ -8,7 +8,7 @@ async function api(url, method="GET", data){
     return result;
 }
 window.addEventListener("unhandledrejection", event => {
-    showMessage("Action failed", event.reason.message || "Try again.");
+    showMessage("Action failed", event.reason?.message || "Try again.");
 });
 
 function showMessage(title, text, color){
@@ -32,18 +32,8 @@ function showMessage(title, text, color){
 
 
 function hideMessage(){
-    document.querySelector("#page-message").style.display = "none";
-}
-
-
-function nextId(items){
-    let max = 0;
-    for(const item of items){
-        if(item.id > max){
-            max = item.id;
-        }
-    }
-    return max + 1;
+    const box = document.querySelector("#page-message");
+    if(box) box.style.display = "none";
 }
 
 
@@ -97,6 +87,8 @@ function setupRegistry(){
     const sort = document.querySelector("#registry-sort");
     const rows = document.querySelector("#registry-rows");
     const count = document.querySelector("#registry-count");
+    const requestedGroup = new URLSearchParams(location.search).get("group");
+    if(["1", "2"].includes(requestedGroup)) group.value = requestedGroup;
     function render(){
         const text = search.value.trim().toLowerCase();
         let children = state.children;
@@ -172,18 +164,15 @@ function setupChildForm(child){
 }
 
 
-function setupAdd(){
-    setupChildForm(null);
+function showMissingChild(){
+    for(const control of document.querySelectorAll("#child-form, #edit-child, #delete-child, #confirm-delete, #cancel-delete")) control.hidden = true;
+    showMessage("Child not found", "Go back to the registry and choose a child.");
 }
 
 
 function setupEdit(){
     const child = childFromUrl();
-    if(!child){
-        for(const control of document.querySelectorAll("#child-form, #edit-child, #delete-child, #confirm-delete, #cancel-delete")) control.hidden = true;
-        showMessage("Child not found", "Go back to the registry and choose a child.");
-        return;
-    }
+    if(!child) return showMissingChild();
     document.querySelector("#edit-subtitle").textContent = "Update " + child.fullName + "'s record.";
     const form = document.querySelector("#child-form");
     for(const name in child){
@@ -200,11 +189,7 @@ function setupEdit(){
 
 function setupDetails(){
     const child = childFromUrl();
-    if(!child){
-        for(const control of document.querySelectorAll("#child-form, #edit-child, #delete-child, #confirm-delete, #cancel-delete")) control.hidden = true;
-        showMessage("Child not found", "Go back to the registry and choose a child.");
-        return;
-    }
+    if(!child) return showMissingChild();
     document.querySelector("#child-heading").textContent = child.fullName;
     document.querySelector("#child-subtitle").textContent = "Child record · " + child.status;
     document.querySelector("#full-name").textContent = child.fullName;
@@ -224,11 +209,7 @@ function setupDetails(){
 
 function setupDelete(){
     const child = childFromUrl();
-    if(!child){
-        for(const control of document.querySelectorAll("#child-form, #edit-child, #delete-child, #confirm-delete, #cancel-delete")) control.hidden = true;
-        showMessage("Child not found", "Go back to the registry and choose a child.");
-        return;
-    }
+    if(!child) return showMissingChild();
     document.querySelector("#delete-heading").textContent = "Delete " + child.fullName + "?";
     document.querySelector("#cancel-delete").addEventListener("click", () => {
         location.href = "Childdetail.com.html?id=" + child.id;
@@ -250,18 +231,22 @@ function setupStatistics(){
     document.querySelector("#count-enrolled").textContent = enrolled;
     document.querySelector("#count-waitlisted").textContent = children.length - enrolled;
 
-    let max = 1;
-    for(const groupId in GROUPS){
-        const inGroup = children.filter((child) => child.groupId === groupId).length;
-        if(inGroup > max){
-            max = inGroup;
-        }
-    }
-    for(const groupId in GROUPS){
-        const inGroup = children.filter((child) => child.groupId === groupId).length;
-        const name = GROUPS[groupId].toLowerCase();
+    const groupCounts = Object.fromEntries(Object.keys(GROUPS).map(id => [id, children.filter(child => child.groupId === id).length]));
+    const max = Math.max(1, ...Object.values(groupCounts));
+    for(const [groupId, groupName] of Object.entries(GROUPS)){
+        const inGroup = groupCounts[groupId];
+        const name = groupName.toLowerCase();
         document.querySelector("#count-" + name).textContent = inGroup;
         document.querySelector("#bar-" + name).style.width = (inGroup / max) * 100 + "%";
+    }
+}
+
+
+function setupGroups(){
+    for(const groupId in GROUPS){
+        const enrolled = state.children.filter(child => child.groupId === groupId && child.status === "Enrolled").length;
+        const count = document.querySelector("#group-" + GROUPS[groupId].toLowerCase() + "-count");
+        if(count) count.textContent = enrolled;
     }
 }
 
@@ -282,10 +267,7 @@ function setupRoles(){
         row.querySelector("button").addEventListener("click", async () => {
             await api("/api/admin/staff/"+user.id,"PUT",{role:select.value});
             user.role=select.value;
-            let roleName = "Educator";
-            if(user.role === "ADMIN"){
-                roleName = "Administrator";
-            }
+            const roleName = user.role === "ADMIN" ? "Administrator" : "Educator";
             showMessage("Role saved", user.fullName + " is now " + roleName + ".", "green");
 
         });
@@ -323,11 +305,12 @@ const PAGES = {
     signin: setupSignin,
     register: setupRegister,
     registry: setupRegistry,
-    add: setupAdd,
+    add: () => setupChildForm(),
     edit: setupEdit,
     details: setupDetails,
     delete: setupDelete,
     statistics: setupStatistics,
+    groups: setupGroups,
     roles: setupRoles
 };
 

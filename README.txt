@@ -1,20 +1,15 @@
 SPROUT HOUSE
 
-Start the app
+Run locally
 1. Install Node.js 20 or newer.
-2. Open a terminal in this folder and run: npm ci
-3. Run: npm start
-4. Open http://127.0.0.1:8081
+2. Run `npm ci`.
+3. Run `npm start` and open http://127.0.0.1:8081.
 
-The terminal prints the administrator email and password every time the server starts.
-Email: admin@sprout.local
-The generated password is saved locally and stays the same across restarts.
-To choose your own password instead, set ADMIN_PASSWORD before running npm start.
-The password must have at least 8 characters.
-On macOS/Linux: ADMIN_PASSWORD='your-password' npm start
-On Windows PowerShell: $env:ADMIN_PASSWORD='your-password'; npm start
+The first start creates an administrator password in `.admin-password`. The server prints the login and password each time it starts.
+The login is `admin@sprout.local`. To set your own password, set `ADMIN_PASSWORD` before starting.
 
-To stop the server, press Ctrl+C. Your records stay in the data folder.
-Use Create account on the sign-in page to add an educator account.
+Local records are stored in `data/`. If that database cannot start, the app leaves it untouched and uses a separate `data-recovery...` folder. That recovery database starts empty; restore `data/` from a backup to recover existing records.
 
-Optional: run npm test to check the app. Tests use a temporary database.
+To run with Docker, use `docker compose up --build`. It stores records in the `postgres_data` volume. Read the generated password with `docker compose exec app cat .admin-password`.
+
+Use Create account to add educator accounts. Run `npm test` to check the app.

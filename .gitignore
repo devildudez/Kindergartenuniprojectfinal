@@ -1,6 +1,7 @@
 node_modules/
 .idea/
 data/
+data-recovery*/
 .env
 .env.*
 !.env.example
