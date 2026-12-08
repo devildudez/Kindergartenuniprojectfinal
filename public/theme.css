@@ -11,6 +11,8 @@
   --muted: #705b98;
   --line: #e3def1;
   --danger: #a6536b;
+  --lavender-light: #f1edfa;
+  --lavender-card: #ded6f1;
 }
 
 body {
@@ -35,6 +37,51 @@ body {
   background-color: var(--panel) !important;
   background: var(--panel) !important;
   box-shadow: 0 12px 30px rgba(80, 68, 125, 0.08);
+}
+
+[style*="#FFFEFE"] {
+  background-color: var(--panel) !important;
+  background: var(--panel) !important;
+}
+
+[style*="#E8E2F3"],
+[style*="#E3DEF1"] {
+  border-color: var(--line) !important;
+}
+
+[style*="#EBE7F8"] {
+  background-color: var(--lavender) !important;
+  background: var(--lavender) !important;
+}
+
+[style*="#D9D0F1"] {
+  background-color: var(--lavender-card) !important;
+  background: var(--lavender-card) !important;
+}
+
+[data-page="groups"] aside button[onclick*="Groups.html"] {
+  background-color: var(--lavender-card) !important;
+  background: var(--lavender-card) !important;
+  color: var(--lavender-dark) !important;
+}
+
+[style*="#F5F3FC"],
+[style*="#F1F5FF"] {
+  background-color: var(--lavender-light) !important;
+  background: var(--lavender-light) !important;
+}
+
+[style*="#EAF3FF"] {
+  background-color: var(--lavender) !important;
+  background: var(--lavender) !important;
+}
+
+[data-page="groups"] section[style*="border-top"]:last-child {
+  border-top-color: var(--lavender-strong) !important;
+}
+
+[style*="#6D9FD8"] {
+  color: var(--lavender-strong) !important;
 }
 
 [style*="background-color:#284D36"],
