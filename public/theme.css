@@ -162,6 +162,20 @@ table td {
   border-color: var(--line) !important;
 }
 
+#registry-rows tr {
+  border-bottom-color: var(--line) !important;
+}
+
+#registry-rows td,
+#registry-rows td:nth-child(5) {
+  color: var(--ink) !important;
+}
+
+#registry-rows button {
+  background-color: var(--lavender-strong) !important;
+  color: #fff !important;
+}
+
 body[data-page="signin"] > div,
 body[data-page="register"] > div {
   width: min(1200px, 100%) !important;
@@ -196,6 +210,73 @@ body[data-page="about"] h1 {
   border: 1px solid rgba(166, 83, 107, 0.12);
 }
 
+body[data-page="signin"] {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(117, 103, 173, 0.10), transparent 22%),
+    linear-gradient(135deg, #f8f6fd 0%, #f3effa 100%) !important;
+}
+
+body[data-page="signin"] .signin-aside {
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 50% 24%, rgba(255, 255, 255, 0.84), transparent 34%),
+    linear-gradient(145deg, #ebe7f8 0%, #e4edfb 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+.signin-aside-glow {
+  position: absolute;
+  width: 280px;
+  height: 280px;
+  left: 88px;
+  top: 76px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.46);
+  filter: blur(18px);
+}
+
+body[data-page="signin"] .signin-mascot {
+  border-radius: 28px;
+  animation: mascot-float 4s ease-in-out infinite;
+}
+
+body[data-page="signin"] .signin-card {
+  background: rgba(255, 254, 254, 0.94) !important;
+  backdrop-filter: blur(12px);
+}
+
+body[data-page="signin"] #signin-form input {
+  background: #f8f6fd !important;
+  height: 46px !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+body[data-page="signin"] #signin-form input:focus {
+  background: #fff !important;
+}
+
+body[data-page="signin"] #signin-form button[type="submit"] {
+  background: linear-gradient(135deg, #7567ad, #62558f) !important;
+  color: #fff !important;
+  box-shadow: 0 10px 22px rgba(117, 103, 173, 0.20);
+}
+
+body[data-page="signin"] #signin-form button[type="button"] {
+  background: #ede8f8 !important;
+  color: #554b83 !important;
+}
+
+@keyframes mascot-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-page="signin"] .signin-mascot {
+    animation: none;
+  }
+}
+
 @media (max-width: 900px) {
   body[data-page="signin"],
   body[data-page="register"] {
@@ -227,9 +308,9 @@ body[data-page="about"] h1 {
     margin-top: 0 !important;
   }
 
-  body[data-page="signin"] aside p,
-  body[data-page="register"] aside p {
-    margin-right: 0 !important;
+  body[data-page="signin"] .signin-mascot {
+    width: 220px !important;
+    height: 220px !important;
   }
 
   body[data-page="signin"] section,

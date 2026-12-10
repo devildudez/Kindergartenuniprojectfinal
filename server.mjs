@@ -1,204 +1,477 @@
 import express from 'express';
-import {PGlite} from '@electric-sql/pglite';
-import {Pool} from 'pg';
-import {randomBytes, scryptSync, timingSafeEqual, createHash} from 'node:crypto';
-import {readFile,writeFile,readdir} from 'node:fs/promises';
-import {basename,dirname,join} from 'node:path';
-const externalDatabase=Boolean(process.env.DATABASE_URL);
-let db=externalDatabase ? new Pool({connectionString:process.env.DATABASE_URL}) : new PGlite(process.env.DATA_DIR || './data');
-try{
+import { PGlite } from '@electric-sql/pglite';
+import { Pool } from 'pg';
+import {
+    randomBytes,
+    scryptSync,
+    timingSafeEqual,
+    createHash,
+} from 'node:crypto';
+import { readFile, writeFile, readdir } from 'node:fs/promises';
+import { basename, dirname, join } from 'node:path';
+
+const PORT = Number(process.env.PORT || 8081);
+const DATA_DIR = process.env.DATA_DIR || './data';
+const externalDatabase = Boolean(process.env.DATABASE_URL);
+
+// -----------------------------------------------------------------------------
+// Database setup
+// -----------------------------------------------------------------------------
+
+let db = externalDatabase
+    ? new Pool({ connectionString: process.env.DATABASE_URL })
+    : new PGlite(DATA_DIR);
+
+try {
     await db.query('SELECT 1');
-}catch(error){
-    if(externalDatabase) throw error;
-    const damagedDir=process.env.DATA_DIR || './data';
-    console.error('Could not open the local PGlite database at '+damagedDir+'.');
+} catch (error) {
+    if (externalDatabase) throw error;
+
+    console.error(`Could not open the local PGlite database at ${DATA_DIR}.`);
     console.error('The original database has been left in place. Trying a separate recovery database.');
-    try{await db.close()}catch{}
-    const recoveryBase=process.env.RECOVERY_DATA_DIR || damagedDir+'-recovery';
-    const recoveryParent=dirname(recoveryBase);
-    const recoveryPrefix=basename(recoveryBase)+'-';
-    const priorRecoveryDirs=(await readdir(recoveryParent,{withFileTypes:true}))
-        .filter(entry=>entry.isDirectory() && entry.name.startsWith(recoveryPrefix))
-        .map(entry=>join(recoveryParent,entry.name)).sort().reverse();
-    let recovered=false;
-    for(const recoveryDir of [ ...priorRecoveryDirs,recoveryBase ]){
-        db=new PGlite(recoveryDir);
-        try{
+
+    try {
+        await db.close();
+    } catch {}
+
+    const recoveryBase = process.env.RECOVERY_DATA_DIR || `${DATA_DIR}-recovery`;
+    const recoveryParent = dirname(recoveryBase);
+    const recoveryPrefix = `${basename(recoveryBase)}-`;
+
+    const priorRecoveryDirs = (await readdir(recoveryParent, { withFileTypes: true }))
+        .filter(entry => entry.isDirectory() && entry.name.startsWith(recoveryPrefix))
+        .map(entry => join(recoveryParent, entry.name))
+        .sort()
+        .reverse();
+
+    let recovered = false;
+
+    for (const recoveryDir of [...priorRecoveryDirs, recoveryBase]) {
+        db = new PGlite(recoveryDir);
+
+        try {
             await db.query('SELECT 1');
-            recovered=true;
-            console.error('Using recovery database at '+recoveryDir+'.');
+            recovered = true;
+            console.error(`Using recovery database at ${recoveryDir}.`);
             break;
-        }catch(recoveryError){
-            console.error('Recovery database at '+recoveryDir+' is unusable; leaving it in place.');
-            try{await db.close()}catch{}
+        } catch (recoveryError) {
+            console.error(`Recovery database at ${recoveryDir} is unusable; leaving it in place.`);
+
+            try {
+                await db.close();
+            } catch {}
         }
     }
-    if(!recovered){
-        const recoveryDir=recoveryBase+'-'+Date.now()+'-'+randomBytes(3).toString('hex');
-        console.error('Starting with a new empty database at '+recoveryDir+'.');
-        db=new PGlite(recoveryDir);
+
+    if (!recovered) {
+        const recoveryDir = `${recoveryBase}-${Date.now()}-${randomBytes(3).toString('hex')}`;
+        console.error(`Starting with a new empty database at ${recoveryDir}.`);
+        db = new PGlite(recoveryDir);
         await db.query('SELECT 1');
     }
 }
-for(const statement of (await readFile(new URL('schema.sql',import.meta.url),'utf8')).split(';')){
-    if(statement.trim()) await db.query(statement.trim());
+
+const schema = await readFile(new URL('schema.sql', import.meta.url), 'utf8');
+for (const statement of schema.split(';')) {
+    if (statement.trim()) await db.query(statement.trim());
 }
+
 const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
 const first = async (sql, args = []) => (await rows(sql, args))[0];
+
 const groupConstraint = await first(
     'SELECT 1 FROM pg_constraint WHERE conname=$1 AND conrelid=$2::regclass',
     ['children_group_id_fkey', 'children']
 );
+
 if (!groupConstraint) {
-    await rows('ALTER TABLE children ADD CONSTRAINT children_group_id_fkey FOREIGN KEY(group_id) REFERENCES groups(id)');
+    await rows(
+        'ALTER TABLE children ADD CONSTRAINT children_group_id_fkey FOREIGN KEY(group_id) REFERENCES groups(id)' 
+    );
 }
+
+// -----------------------------------------------------------------------------
+// Validation and authentication helpers
+// -----------------------------------------------------------------------------
+
 const hash = value => createHash('sha256').update(value).digest('hex');
-function passwordHash(password,salt=randomBytes(16).toString('hex')){
-    return salt + ':' + scryptSync(password,salt,64).toString('hex');
+
+function passwordHash(password, salt = randomBytes(16).toString('hex')) {
+    return `${salt}:${scryptSync(password, salt, 64).toString('hex')}`;
 }
+
+function verifyPassword(password, storedDigest) {
+    if (typeof password !== 'string' || password.length > 128) return false;
+
+    const [salt, storedHash] = storedDigest?.split(':') || [];
+    if (!salt || !storedHash) return false;
+
+    const calculatedHash = scryptSync(password, salt, 64).toString('hex');
+    const storedBuffer = Buffer.from(storedHash, 'hex');
+    const calculatedBuffer = Buffer.from(calculatedHash, 'hex');
+
+    return storedBuffer.length === calculatedBuffer.length
+        && timingSafeEqual(storedBuffer, calculatedBuffer);
+}
+
 function requireValue(test, message, status = 400) {
-    if (!test) throw Object.assign(new Error(message), {status});
+    if (!test) throw Object.assign(new Error(message), { status });
 }
+
 function field(value, label) {
-    requireValue(typeof value === 'string' && value.trim().length > 0 && value.length <= 200, 'Check ' + label + '.');
+    requireValue(
+        typeof value === 'string' && value.trim().length > 0 && value.length <= 200,
+        `Check ${label}.`
+    );
     return value.trim();
 }
+
 function emailAddress(value) {
     const email = field(value, 'email').toLowerCase();
     requireValue(/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email), 'Invalid email.');
     return email;
 }
-async function loadAdminPassword(){
-    if(process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
-    const passwordFile=new URL('.admin-password',import.meta.url);
-    try{
-        return (await readFile(passwordFile,'utf8')).trim();
-    }catch(error){
-        if(error.code!=='ENOENT') throw error;
-        const password=randomBytes(12).toString('base64url');
-        await writeFile(passwordFile,password+'\n',{mode:0o600});
+
+async function loadAdminPassword() {
+    if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
+
+    const passwordFile = new URL('.admin-password', import.meta.url);
+
+    try {
+        return (await readFile(passwordFile, 'utf8')).trim();
+    } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+
+        const password = randomBytes(12).toString('base64url');
+        await writeFile(passwordFile, `${password}\n`, { mode: 0o600 });
         return password;
     }
 }
-const adminPassword=await loadAdminPassword();
-requireValue(adminPassword.length>=8,'Administrator password must contain eight characters.');
-await rows("INSERT INTO staff(name,email,digest,role) VALUES ('Administrator','admin@sprout.local',$1,'ADMIN') ON CONFLICT(email) DO UPDATE SET digest=EXCLUDED.digest,role='ADMIN'",[passwordHash(adminPassword)]);
-const app=express();
-app.enable("case sensitive routing");
-app.use(express.json({limit:'16kb'}));
+
+const adminPassword = await loadAdminPassword();
+requireValue(adminPassword.length >= 8, 'Administrator password must contain eight characters.');
+
+await rows(
+    "INSERT INTO staff(name,email,digest,role) VALUES ('Administrator','admin@sprout.local',$1,'ADMIN') ON CONFLICT(email) DO UPDATE SET digest=EXCLUDED.digest,role='ADMIN'",
+    [passwordHash(adminPassword)]
+);
+
+// -----------------------------------------------------------------------------
+// Express app setup
+// -----------------------------------------------------------------------------
+
+const app = express();
+app.enable('case sensitive routing');
+app.use(express.json({ limit: '16kb' }));
+
 app.use(async (req, res, next) => {
-    const token = (req.headers.cookie || '').match(/(?:^|;\s*)sid=([a-f0-9]{64})(?:;|$)/)?.[1];
+    const token = (req.headers.cookie || '')
+        .match(/(?:^|;\s*)sid=([a-f0-9]{64})(?:;|$)/)?.[1];
+
     if (token) {
         req.user = await first(
             'SELECT u.id,u.name AS "fullName",u.role FROM staff u JOIN sessions s ON s.staff_id=u.id WHERE s.token=$1 AND s.expires>now()',
             [hash(token)]
         );
     }
+
     req.token = token;
     res.set('Cache-Control', 'no-store');
     next();
 });
+
+// -----------------------------------------------------------------------------
+// Authentication routes
+// -----------------------------------------------------------------------------
+
 app.post('/api/register', async (req, res) => {
-    const {fullName, email, password} = req.body;
-    requireValue(typeof password === 'string' && password.length >= 8 && password.length <= 128, 'Use 8–128 characters for the password.');
+    const { fullName, email, password } = req.body;
+
+    requireValue(
+        typeof password === 'string' && password.length >= 8 && password.length <= 128,
+        'Use 8–128 characters for the password.'
+    );
+
     await rows(
         'INSERT INTO staff(name,email,digest) VALUES($1,$2,$3)',
         [field(fullName, 'name'), emailAddress(email), passwordHash(password)]
     );
-    res.status(201).json({ok: true});
+
+    res.status(201).json({ ok: true });
 });
+
 app.post('/api/login', async (req, res) => {
-    const user = await first('SELECT * FROM staff WHERE email=$1', [emailAddress(req.body.email)]);
-    const password = req.body.password;
-    const validPassword = typeof password === 'string'
-        && password.length <= 128
-        && user
-        && timingSafeEqual(
-            Buffer.from(user.digest),
-            Buffer.from(passwordHash(password, user.digest.split(':')[0]))
-        );
-    requireValue(validPassword, 'Invalid email or password.', 401);
+    const user = await first(
+        'SELECT * FROM staff WHERE email=$1',
+        [emailAddress(req.body.email)]
+    );
+
+    requireValue(
+        user && verifyPassword(req.body.password, user.digest),
+        'Invalid email or password.',
+        401
+    );
 
     const token = randomBytes(32).toString('hex');
-    await rows("INSERT INTO sessions VALUES($1,$2,now()+interval '8 hours')", [hash(token), user.id]);
-    res.cookie('sid', token, {httpOnly: true, sameSite: 'strict', maxAge: 28800000}).json({ok: true});
+    await rows(
+        "INSERT INTO sessions VALUES($1,$2,now()+interval '8 hours')",
+        [hash(token), user.id]
+    );
+
+    res.cookie('sid', token, {
+        httpOnly: true,
+        sameSite: 'strict',
+        maxAge: 28800000,
+    }).json({ ok: true });
 });
-const pages=new Set([
-    '/AbouttheAuthor.html','/Accounts&Roles.html','/AddChild.html','/Childdetail.com.html',
-    '/Edit.html','/Groups.html','/Register.html','/Registry.html','/Signin.html',
-    '/Statistics.html','/deletechild.html'
+
+app.post('/api/logout', async (req, res) => {
+    await rows('DELETE FROM sessions WHERE token=$1', [hash(req.token)]);
+    res.clearCookie('sid').json({ ok: true });
+});
+
+// -----------------------------------------------------------------------------
+// Page access control
+// -----------------------------------------------------------------------------
+
+const pages = new Set([
+    '/AbouttheAuthor.html',
+    '/Accounts&Roles.html',
+    '/AddChild.html',
+    '/Childdetail.com.html',
+    '/Edit.html',
+    '/Groups.html',
+    '/Register.html',
+    '/Registry.html',
+    '/Signin.html',
+    '/Statistics.html',
+    '/deletechild.html',
 ]);
-const publicAssets=new Set(['/Signin.html','/Register.html','/Teddy.png','/script.js','/bootstrap.css','/theme.css']);
-const adminPages=new Set(['/AddChild.html','/Edit.html','/deletechild.html','/Accounts&Roles.html']);
-app.get('/',(req,res)=>res.redirect(req.user?'/Registry.html':'/Signin.html'));
-app.use((req,res,next)=>{
-    const isApi=req.path.startsWith('/api/');
-    const path=decodeURIComponent(req.path);
-    if(!isApi && !pages.has(path) && !publicAssets.has(path)) return res.sendStatus(404);
-    if(!isApi && publicAssets.has(path)) return next();
-    if(!req.user) return isApi ? res.status(401).json({message:'Sign in first.'}) : res.redirect('/Signin.html');
-    if((adminPages.has(path) || req.path.startsWith('/api/admin/')) && req.user.role!=='ADMIN'){
+
+const publicAssets = new Set([
+    '/Signin.html',
+    '/Register.html',
+    '/Teddy.png',
+    '/study-mascot.svg',
+    '/script.js',
+    '/bootstrap.css',
+    '/theme.css',
+    '/study-cartoon.jpeg',
+]);
+
+const adminPages = new Set([
+    '/AddChild.html',
+    '/Edit.html',
+    '/deletechild.html',
+    '/Accounts&Roles.html',
+]);
+
+app.get('/', (req, res) => {
+    res.redirect(req.user ? '/Registry.html' : '/Signin.html');
+});
+
+app.use((req, res, next) => {
+    const isApi = req.path.startsWith('/api/');
+    const path = decodeURIComponent(req.path);
+
+    if (!isApi && !pages.has(path) && !publicAssets.has(path)) {
+        return res.sendStatus(404);
+    }
+
+    if (!isApi && publicAssets.has(path)) return next();
+
+    if (!req.user) {
         return isApi
-            ? res.status(403).json({message:'Administrator access required.'})
+            ? res.status(401).json({ message: 'Sign in first.' })
+            : res.redirect('/Signin.html');
+    }
+
+    const needsAdmin = adminPages.has(path)
+        || req.path.startsWith('/api/admin/');
+
+    if (needsAdmin && req.user.role !== 'ADMIN') {
+        return isApi
+            ? res.status(403).json({ message: 'Administrator access required.' })
             : res.status(403).send('Administrator access required.');
     }
+
     next();
 });
-app.post('/api/logout',async(req,res)=>{
-    await rows('DELETE FROM sessions WHERE token=$1',[hash(req.token)]);
-    res.clearCookie('sid').json({ok:true});
+
+// -----------------------------------------------------------------------------
+// Registry API
+// -----------------------------------------------------------------------------
+
+app.get('/api/state', async (req, res) => {
+    const children = await rows(`
+        SELECT id,
+               name AS "fullName",
+               birthdate::text AS birthdate,
+               group_id AS "groupId",
+               status,
+               guardian AS "guardianName",
+               email AS "guardianEmail"
+        FROM children
+        ORDER BY id
+    `);
+
+    const stats = await first(`
+        SELECT
+            (SELECT count(*)::int FROM staff) AS users,
+            round(avg(CURRENT_DATE - waiting_since)
+                  FILTER (WHERE status='Waitlisted'), 1) AS days
+        FROM children
+    `);
+
+    const users = req.user.role === 'ADMIN'
+        ? await rows('SELECT id,name AS "fullName",role FROM staff ORDER BY id')
+        : [];
+
+    res.json({ user: req.user, children, users, stats });
 });
-app.get('/api/state',async(req,res)=>{
-    const children=await rows('SELECT id,name AS "fullName",birthdate::text AS birthdate,group_id AS "groupId",status,guardian AS "guardianName",email AS "guardianEmail" FROM children ORDER BY id');
-    const stats=await first("SELECT (SELECT count(*)::int FROM staff) AS users, round(avg(CURRENT_DATE - waiting_since) FILTER (WHERE status='Waitlisted'),1) AS days FROM children");
-    const users=req.user.role==='ADMIN'?await rows('SELECT id,name AS "fullName",role FROM staff ORDER BY id'):[];
-    res.json({user:req.user,children,users,stats});
-});
-function childFields(body){
-    const {birthdate,groupId,status}=body;
-    requireValue(/^\d{4}-\d{2}-\d{2}$/.test(birthdate) && birthdate<=(new Date()).toISOString().slice(0,10),'Invalid birth date.');
-    requireValue(['1','2'].includes(groupId) && ['Waitlisted','Enrolled'].includes(status),'Invalid group or status.');
-    return [field(body.fullName,'name'),birthdate,groupId,status,field(body.guardianName,'guardian'),emailAddress(body.guardianEmail)];
+
+function childFields(body) {
+    const { birthdate, groupId, status } = body;
+
+    requireValue(
+        /^\d{4}-\d{2}-\d{2}$/.test(birthdate)
+            && birthdate <= new Date().toISOString().slice(0, 10),
+        'Invalid birth date.'
+    );
+
+    requireValue(
+        ['1', '2'].includes(groupId)
+            && ['Waitlisted', 'Enrolled'].includes(status),
+        'Invalid group or status.'
+    );
+
+    return [
+        field(body.fullName, 'name'),
+        birthdate,
+        groupId,
+        status,
+        field(body.guardianName, 'guardian'),
+        emailAddress(body.guardianEmail),
+    ];
 }
-app.post('/api/admin/children',async(req,res)=>{
-    res.status(201).json(await first('INSERT INTO children(name,birthdate,group_id,status,guardian,email) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',childFields(req.body)));
+
+app.post('/api/admin/children', async (req, res) => {
+    const child = await first(
+        'INSERT INTO children(name,birthdate,group_id,status,guardian,email) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
+        childFields(req.body)
+    );
+
+    res.status(201).json(child);
 });
-app.put('/api/admin/children/:id',async(req,res)=>{
-    const result=await first("UPDATE children SET name=$1,birthdate=$2,group_id=$3,status=$4,guardian=$5,email=$6,waiting_since=CASE WHEN status<>$4 THEN CURRENT_DATE ELSE waiting_since END WHERE id=$7 RETURNING id",[...childFields(req.body),req.params.id]);
-    requireValue(result,'Child not found.',404);res.json(result);
+
+app.put('/api/admin/children/:id', async (req, res) => {
+    const result = await first(`
+        UPDATE children
+        SET name=$1,
+            birthdate=$2,
+            group_id=$3,
+            status=$4,
+            guardian=$5,
+            email=$6,
+            waiting_since=CASE WHEN status<>$4 THEN CURRENT_DATE ELSE waiting_since END
+        WHERE id=$7
+        RETURNING id
+    `, [...childFields(req.body), req.params.id]);
+
+    requireValue(result, 'Child not found.', 404);
+    res.json(result);
 });
-app.delete('/api/admin/children/:id',async(req,res)=>{
-    requireValue(await first('DELETE FROM children WHERE id=$1 RETURNING id',[req.params.id]),'Child not found.',404);
-    res.json({ok:true});
+
+app.delete('/api/admin/children/:id', async (req, res) => {
+    const result = await first(
+        'DELETE FROM children WHERE id=$1 RETURNING id',
+        [req.params.id]
+    );
+
+    requireValue(result, 'Child not found.', 404);
+    res.json({ ok: true });
 });
-app.put('/api/admin/staff/:id',async(req,res)=>{
-    requireValue(Number(req.params.id)!==req.user.id,'Your own role cannot be changed.');
-    requireValue(['ADMIN','EDUCATOR'].includes(req.body.role),'Unknown role.');
-    requireValue(await first('UPDATE staff SET role=$1 WHERE id=$2 RETURNING id',[req.body.role,req.params.id]),'User not found.',404);
-    res.json({ok:true});
+
+app.put('/api/admin/staff/:id', async (req, res) => {
+    requireValue(
+        Number(req.params.id) !== req.user.id,
+        'Your own role cannot be changed.'
+    );
+
+    requireValue(['ADMIN', 'EDUCATOR'].includes(req.body.role), 'Unknown role.');
+
+    const result = await first(
+        'UPDATE staff SET role=$1 WHERE id=$2 RETURNING id',
+        [req.body.role, req.params.id]
+    );
+
+    requireValue(result, 'User not found.', 404);
+    res.json({ ok: true });
 });
-app.get('/bootstrap.css',(req,res)=>res.sendFile('node_modules/bootstrap/dist/css/bootstrap.min.css',{root:process.cwd()}));
+
+// -----------------------------------------------------------------------------
+// Static files and server shutdown
+// -----------------------------------------------------------------------------
+
+app.get('/bootstrap.css', (req, res) => {
+    res.sendFile(
+        'node_modules/bootstrap/dist/css/bootstrap.min.css',
+        { root: process.cwd() }
+    );
+});
+
 app.use(express.static('public'));
-app.use((req,res)=>res.status(404).send('Page not found. Return to the registry.'));
-app.use((err,req,res,next)=>{
-    const status=err.code==='23505'?409:String(err.code).startsWith('22')?400:err.status||500;
-    const message=err.code==='23505'?'Email already registered.':String(err.code).startsWith('22')?'Check the date or numeric value.':status<500?err.message:'Database unavailable. Please try again.';
-    res.status(status).json({message});
+app.use((req, res) => {
+    res.status(404).send('Page not found. Return to the registry.');
 });
-// on only one container app.listen(Number(process.env.PORT||8081),'127.0.0.1',()=>console.log('Open http://127.0.0.1:'+(process.env.PORT||8081)));
-const server=app.listen(Number(process.env.PORT || 8081), '0.0.0.0', () => {
-    console.log('Server running on port ' + (process.env.PORT || 8081));
+
+app.use((err, req, res, next) => {
+    const status = err.code === '23505'
+        ? 409
+        : String(err.code).startsWith('22')
+            ? 400
+            : err.status || 500;
+
+    const message = err.code === '23505'
+        ? 'Email already registered.'
+        : String(err.code).startsWith('22')
+            ? 'Check the date or numeric value.'
+            : status < 500
+                ? err.message
+                : 'Database unavailable. Please try again.';
+
+    res.status(status).json({ message });
+});
+
+const server = app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Server running on port ${PORT}`);
     console.log('Admin login: admin@sprout.local');
     console.log('Admin password:', adminPassword);
 });
-let shuttingDown=false;
-async function shutdown(){
-    if(shuttingDown) return;
-    shuttingDown=true;
-    await new Promise(resolve=>server.close(resolve));
-    if(externalDatabase) await db.end();
+
+let shuttingDown = false;
+
+async function shutdown() {
+    if (shuttingDown) return;
+    shuttingDown = true;
+
+    await new Promise(resolve => server.close(resolve));
+
+    if (externalDatabase) await db.end();
     else await db.close();
 }
-process.on('SIGINT',()=>shutdown().catch(error=>{console.error('Database shutdown failed.',error);process.exitCode=1}));
-process.on('SIGTERM',()=>shutdown().catch(error=>{console.error('Database shutdown failed.',error);process.exitCode=1}));
+
+process.on('SIGINT', () => {
+    shutdown().catch(error => {
+        console.error('Database shutdown failed.', error);
+        process.exitCode = 1;
+    });
+});
+
+process.on('SIGTERM', () => {
+    shutdown().catch(error => {
+        console.error('Database shutdown failed.', error);
+        process.exitCode = 1;
+    });
+});
 
