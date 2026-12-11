@@ -51,6 +51,13 @@ try {
 
         try {
             await db.query('SELECT 1');
+            for (const tableName of ['staff', 'sessions', 'groups', 'children']) {
+                const relation = (await db.query(
+                    'SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname=$2 AND c.relkind=$3',
+                    ['public', tableName, 'r']
+                )).rows[0];
+                if (!relation) throw new Error(`Missing required table: ${tableName}`);
+            }
             recovered = true;
             console.error(`Using recovery database at ${recoveryDir}.`);
             break;
@@ -73,7 +80,13 @@ try {
 
 const schema = await readFile(new URL('schema.sql', import.meta.url), 'utf8');
 for (const statement of schema.split(';')) {
-    if (statement.trim()) await db.query(statement.trim());
+    const sql = statement.trim();
+    if (!sql) continue;
+
+    await db.query(sql).catch(error => {
+        if (['42710', '42P07', '42P01'].includes(error.code)) return;
+        throw error;
+    });
 }
 
 const rows = async (sql, args = []) => (await db.query(sql, args)).rows;
@@ -185,17 +198,28 @@ app.use(async (req, res, next) => {
 // -----------------------------------------------------------------------------
 
 app.post('/api/register', async (req, res) => {
-    const { fullName, email, password } = req.body;
+    const { fullName, email, password, accountType } = req.body;
 
     requireValue(
         typeof password === 'string' && password.length >= 8 && password.length <= 128,
         'Use 8–128 characters for the password.'
     );
 
-    await rows(
-        'INSERT INTO staff(name,email,digest) VALUES($1,$2,$3)',
-        [field(fullName, 'name'), emailAddress(email), passwordHash(password)]
+    const role = accountType === 'PARENT' ? 'PARENT' : 'EDUCATOR';
+    const guardianEmail = emailAddress(email);
+
+    const account = await first(
+        'INSERT INTO staff(name,email,digest,role) VALUES($1,$2,$3,$4) RETURNING id',
+        [field(fullName, 'name'), guardianEmail, passwordHash(password), role]
     );
+
+    if (role === 'PARENT') {
+        await rows(`
+            INSERT INTO parent_children(parent_id, child_id)
+            SELECT $1,id FROM children WHERE lower(email)=lower($2)
+            ON CONFLICT DO NOTHING
+        `, [account.id, guardianEmail]);
+    }
 
     res.status(201).json({ ok: true });
 });
@@ -246,6 +270,7 @@ const pages = new Set([
     '/Signin.html',
     '/Statistics.html',
     '/deletechild.html',
+    '/Parent.html',
 ]);
 
 const publicAssets = new Set([
@@ -257,6 +282,7 @@ const publicAssets = new Set([
     '/bootstrap.css',
     '/theme.css',
     '/study-cartoon.jpeg',
+    '/rabbit-work.jpeg',
 ]);
 
 const adminPages = new Set([
@@ -267,7 +293,9 @@ const adminPages = new Set([
 ]);
 
 app.get('/', (req, res) => {
-    res.redirect(req.user ? '/Registry.html' : '/Signin.html');
+    if (!req.user) return res.redirect('/Signin.html');
+    if (req.user.role === 'PARENT') return res.redirect('/Parent.html');
+    res.redirect('/Registry.html');
 });
 
 app.use((req, res, next) => {
@@ -284,6 +312,12 @@ app.use((req, res, next) => {
         return isApi
             ? res.status(401).json({ message: 'Sign in first.' })
             : res.redirect('/Signin.html');
+    }
+
+    if (req.user.role === 'PARENT' && path !== '/Parent.html' && !req.path.startsWith('/api/parent/')) {
+        return isApi
+            ? res.status(403).json({ message: 'Parent access only.' })
+            : res.redirect('/Parent.html');
     }
 
     const needsAdmin = adminPages.has(path)
@@ -330,6 +364,54 @@ app.get('/api/state', async (req, res) => {
     res.json({ user: req.user, children, users, stats });
 });
 
+app.get('/api/parent/state', async (req, res) => {
+    requireValue(req.user.role === 'PARENT', 'Parent access required.', 403);
+
+    const children = await rows(`
+        SELECT c.id,c.name AS "fullName",c.birthdate::text AS birthdate,
+               c.group_id AS "groupId",c.status,
+               c.guardian AS "guardianName",c.email AS "guardianEmail",
+               (SELECT a.status FROM attendance a
+                WHERE a.child_id=c.id AND a.attendance_date=CURRENT_DATE) AS attendance
+        FROM parent_children pc
+        JOIN children c ON c.id=pc.child_id
+        WHERE pc.parent_id=$1
+        ORDER BY c.name
+    `, [req.user.id]);
+
+    for (const child of children) {
+        await rows(`
+            INSERT INTO invoices(child_id,invoice_month,amount,status)
+            VALUES($1,to_char(CURRENT_DATE,'YYYY-MM'),300,$2)
+            ON CONFLICT(child_id,invoice_month) DO NOTHING
+        `, [child.id, child.status === 'Enrolled' ? 'Paid' : 'Due']);
+    }
+
+    const invoices = await rows(`
+        SELECT i.child_id AS "childId",i.invoice_month AS "month",
+               i.amount::float AS amount,i.status
+        FROM invoices i
+        JOIN parent_children pc ON pc.child_id=i.child_id
+        WHERE pc.parent_id=$1
+        ORDER BY i.invoice_month DESC,i.child_id
+    `, [req.user.id]);
+
+    const schedule = {
+        '1': [
+            ['07:30', 'Arrival & Free Play'], ['08:30', 'Breakfast'],
+            ['09:00', 'Music & Rhythm'], ['10:00', 'Creative Arts'],
+            ['12:00', 'Lunch'], ['15:30', 'Afternoon Snack'], ['18:00–19:00', 'Parent Pick-up']
+        ],
+        '2': [
+            ['07:30', 'Arrival & Free Play'], ['08:30', 'Breakfast'],
+            ['09:00', 'Music & Movement'], ['10:00', 'Sensory & Creative Play'],
+            ['12:00', 'Lunch'], ['13:00', 'Nap Time'], ['15:30', 'Afternoon Snack'], ['18:00–19:00', 'Parent Pick-up']
+        ]
+    };
+
+    res.json({ user: req.user, children, invoices, schedule });
+});
+
 function childFields(body) {
     const { birthdate, groupId, status } = body;
 
@@ -356,15 +438,19 @@ function childFields(body) {
 }
 
 app.post('/api/admin/children', async (req, res) => {
+    const fields = childFields(req.body);
     const child = await first(
         'INSERT INTO children(name,birthdate,group_id,status,guardian,email) VALUES($1,$2,$3,$4,$5,$6) RETURNING id',
-        childFields(req.body)
+        fields
     );
 
+    await syncParentChild(child.id, fields[5]);
+    await syncInvoice(child.id, fields[3]);
     res.status(201).json(child);
 });
 
 app.put('/api/admin/children/:id', async (req, res) => {
+    const fields = childFields(req.body);
     const result = await first(`
         UPDATE children
         SET name=$1,
@@ -376,9 +462,11 @@ app.put('/api/admin/children/:id', async (req, res) => {
             waiting_since=CASE WHEN status<>$4 THEN CURRENT_DATE ELSE waiting_since END
         WHERE id=$7
         RETURNING id
-    `, [...childFields(req.body), req.params.id]);
+    `, [...fields, req.params.id]);
 
     requireValue(result, 'Child not found.', 404);
+    await syncParentChild(result.id, fields[5]);
+    await syncInvoice(result.id, fields[3]);
     res.json(result);
 });
 
@@ -474,4 +562,37 @@ process.on('SIGTERM', () => {
         process.exitCode = 1;
     });
 });
+
+async function syncParentChild(childId, guardianEmail) {
+    await rows('DELETE FROM parent_children WHERE child_id=$1', [childId]);
+    await rows(`
+        INSERT INTO parent_children(parent_id,child_id)
+        SELECT id,$1 FROM staff
+        WHERE role='PARENT' AND lower(email)=lower($2)
+        ON CONFLICT DO NOTHING
+    `, [childId, guardianEmail]);
+}
+
+async function syncInvoice(childId, status) {
+    await rows(`
+        INSERT INTO invoices(child_id,invoice_month,amount,status)
+        VALUES($1,to_char(CURRENT_DATE,'YYYY-MM'),300,$2)
+        ON CONFLICT(child_id,invoice_month)
+        DO UPDATE SET status=EXCLUDED.status
+    `, [childId, status === 'Enrolled' ? 'Paid' : 'Due']);
+}
+
+// Clean dangling PGlite composite types before schema migrations so missing tables can be recreated safely.
+if (!externalDatabase) {
+    for (const tableName of ['staff', 'sessions', 'groups', 'children', 'parent_children', 'invoices', 'attendance']) {
+        const relation = (await db.query(
+            'SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname=$1 AND c.relname=$2 AND c.relkind=$3',
+            ['public', tableName, 'r']
+        )).rows[0];
+
+        if (!relation) {
+            await db.query(`DROP TYPE IF EXISTS "${tableName}" CASCADE`).catch(() => {});
+        }
+    }
+}
 

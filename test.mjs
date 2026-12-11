@@ -40,10 +40,21 @@ try{
     assert.equal((await call(path,'POST',{...child,birthdate:'2020-02-31'},admin)).status,400);
     const created=await call(path,'POST',child,admin);assert.equal(created.status,201);
     const {id}=await created.json();
+
+    const parentAccount={email:child.guardianEmail,fullName:'Test parent',password,accountType:'PARENT'};
+    assert.equal((await call('/api/register','POST',parentAccount)).status,201);
+    const parent=await login(parentAccount.email);
+    const parentState=await (await call('/api/parent/state','GET',undefined,parent)).json();
+    assert.equal(parentState.children.length,1);
+    assert.equal(parentState.children[0].fullName,child.fullName);
+    assert.equal(parentState.invoices.length,1);
+
     await stop();await boot();
     const state=await (await call('/api/state','GET',undefined,teacher)).json();
-    assert.equal(state.children[0].fullName,child.fullName);assert.equal(state.stats.users,2);assert.equal(Number(state.stats.days),0);assert.equal(state.users.length,0);
+    assert.equal(state.children[0].fullName,child.fullName);assert.equal(state.stats.users,3);assert.equal(Number(state.stats.days),0);assert.equal(state.users.length,0);
     assert.equal((await call(path+'/'+id,'PUT',{...child,status:'Enrolled'},admin)).status,200);
+    const enrolledParentState=await (await call('/api/parent/state','GET',undefined,parent)).json();
+    assert.equal(enrolledParentState.invoices[0].status,'Paid');
     assert.equal((await call('/api/admin/staff/'+state.user.id,'PUT',{role:'ADMIN'},admin)).status,200);
     assert.equal((await call(path+'/'+id,'DELETE',undefined,teacher)).status,200);
     assert.equal((await call(path+'/'+id,'DELETE',undefined,teacher)).status,404);

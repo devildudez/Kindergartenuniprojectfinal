@@ -266,6 +266,52 @@ body[data-page="signin"] #signin-form button[type="button"] {
   color: #554b83 !important;
 }
 
+body[data-page="register"] {
+  background:
+    radial-gradient(circle at 12% 18%, rgba(117, 103, 173, 0.10), transparent 22%),
+    linear-gradient(135deg, #f8f6fd 0%, #f3effa 100%) !important;
+}
+
+body[data-page="register"] .register-aside {
+  isolation: isolate;
+  background:
+    radial-gradient(circle at 50% 22%, rgba(255, 255, 255, 0.88), transparent 34%),
+    linear-gradient(145deg, #ebe7f8 0%, #e4edfb 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+}
+
+.register-aside-glow {
+  position: absolute;
+  width: 320px;
+  height: 320px;
+  left: 68px;
+  top: 52px;
+  border-radius: 50%;
+  background: rgba(255,255,255,.48);
+  filter: blur(18px);
+}
+
+body[data-page="register"] .register-mascot {
+  animation: mascot-float 4s ease-in-out infinite;
+}
+
+body[data-page="register"] .register-card {
+  background: rgba(255,254,254,.96) !important;
+  backdrop-filter: blur(12px);
+}
+
+body[data-page="register"] #register-form input,
+body[data-page="register"] #register-form select {
+  background: #f8f6fd !important;
+  height: 44px !important;
+  transition: border-color 160ms ease, box-shadow 160ms ease, background 160ms ease;
+}
+
+body[data-page="register"] #register-form input:focus,
+body[data-page="register"] #register-form select:focus {
+  background: #fff !important;
+}
+
 @keyframes mascot-float {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-5px); }

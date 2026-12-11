@@ -267,7 +267,7 @@ function setupRoles(){
         row.querySelector("button").addEventListener("click", async () => {
             await api("/api/admin/staff/"+user.id,"PUT",{role:select.value});
             user.role=select.value;
-            const roleName = user.role === "ADMIN" ? "Administrator" : "Educator";
+            const roleName = user.role === "ADMIN" ? "Administrator" : user.role === "PARENT" ? "Parent or guardian" : "Educator";
             showMessage("Role saved", user.fullName + " is now " + roleName + ".", "green");
 
         });
@@ -282,7 +282,12 @@ function currentUser(){
 
 
 function applyRole(user){
-    if(user.role === "ADMIN"){
+    if(user.role === "PARENT"){
+        document.querySelector("#current-role").textContent = "Parent or guardian";
+        for(const element of document.querySelectorAll("[data-admin-only]")){
+            element.style.display = "none";
+        }
+    }else if(user.role === "ADMIN"){
         document.querySelector("#current-role").textContent = "Administrator";
     }else{
         document.querySelector("#current-role").textContent = "Educator";
@@ -301,6 +306,93 @@ function applyRole(user){
 }
 
 
+function setupParent(){
+    state = null;
+    api("/api/parent/state").then((parentState) => {
+        state = parentState;
+
+        const container = document.querySelector("#parent-children");
+        container.replaceChildren();
+
+        for(const child of parentState.children){
+            const card = document.createElement("div");
+            card.style.cssText = "background:#FFFEFE;border:1px solid #E3DEF1;border-radius:14px;padding:20px;";
+
+            const title = document.createElement("h3");
+            title.textContent = child.fullName;
+            title.style.cssText = "margin:0 0 8px;font-size:21px;";
+
+            const group = document.createElement("p");
+            group.textContent = GROUPS[child.groupId] + " · " + child.status;
+            group.style.cssText = "margin:0 0 14px;color:#705B98;";
+
+            const attendance = document.createElement("p");
+            attendance.textContent = "Today: " + (child.attendance || "Not recorded");
+            attendance.style.cssText = "margin:0;font-weight:bold;color:#554B83;";
+
+            card.append(title, group, attendance);
+            container.append(card);
+        }
+
+        if(parentState.children.length === 0){
+            const empty = document.createElement("p");
+            empty.textContent = "No children are linked to this account. Use the guardian email from the nursery record.";
+            container.append(empty);
+        }
+
+        const scheduleContainer = document.querySelector("#parent-schedule");
+        scheduleContainer.replaceChildren();
+
+        const groupIds = [...new Set(parentState.children.map(child => child.groupId))];
+        for(const groupId of groupIds){
+            const heading = document.createElement("h3");
+            heading.textContent = GROUPS[groupId];
+            heading.style.cssText = "font-size:17px;margin:10px 0;";
+
+            const table = document.createElement("table");
+            table.style.cssText = "width:100%;border-collapse:collapse;color:#705B98;font-size:14px;";
+            for(const [time, activity] of parentState.schedule[groupId]){
+                const row = document.createElement("tr");
+                const timeCell = document.createElement("td");
+                const activityCell = document.createElement("td");
+                timeCell.textContent = time;
+                activityCell.textContent = activity;
+                timeCell.style.cssText = "width:100px;padding:7px 4px;border-bottom:1px solid #E3DEF1;font-weight:bold;";
+                activityCell.style.cssText = "padding:7px 4px;border-bottom:1px solid #E3DEF1;";
+                row.append(timeCell, activityCell);
+                table.append(row);
+            }
+            scheduleContainer.append(heading, table);
+        }
+
+        const invoiceContainer = document.querySelector("#parent-invoices");
+        invoiceContainer.replaceChildren();
+        if(parentState.invoices.length === 0){
+            const empty = document.createElement("p");
+            empty.textContent = "No invoices yet.";
+            invoiceContainer.append(empty);
+        }else{
+            for(const invoice of parentState.invoices){
+                const child = parentState.children.find(item => item.id === invoice.childId);
+                const row = document.createElement("div");
+                row.style.cssText = "display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #E3DEF1;";
+
+                const left = document.createElement("div");
+                left.textContent = (child?.fullName || "Child") + " · " + invoice.month;
+
+                const status = document.createElement("strong");
+                status.textContent = invoice.status;
+                status.style.color = invoice.status === "Paid" ? "#5B7550" : "#A6536B";
+
+                row.append(left, status);
+                invoiceContainer.append(row);
+            }
+        }
+    }).catch(error => {
+        showMessage("Could not load parent dashboard", error.message);
+    });
+}
+
 const PAGES = {
     signin: setupSignin,
     register: setupRegister,
@@ -311,13 +403,21 @@ const PAGES = {
     delete: setupDelete,
     statistics: setupStatistics,
     groups: setupGroups,
-    roles: setupRoles
+    roles: setupRoles,
+    parent: setupParent
 };
 
 
 async function start(){
     const page = document.body.dataset.page;
-    if(page !== "signin" && page !== "register") state=await api("/api/state");
+
+    if(page === "parent"){
+        applyRole({role:"PARENT"});
+        if(PAGES[page]) PAGES[page]();
+        return;
+    }
+
+    if(page !== "signin" && page !== "register" && page !== "parent") state=await api("/api/state");
     const user = currentUser();
     if(page !== "signin" && page !== "register"){
         if(!user){

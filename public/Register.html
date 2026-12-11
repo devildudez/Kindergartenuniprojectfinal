@@ -15,19 +15,26 @@
 
 <div style="display:flex; align-items:flex-start; width:1200px; min-height:730px;">
 
-<aside style="width:455px; height:658px; margin:36px 0 0 36px; border-radius:20px; background-color:#EBE7F8; text-align:center; flex-shrink:0;">
-  <img src="Teddy.png" alt="Teddy bear" style="width:84px; height:72px; margin-top:172px;">
-  <p style="margin:19px 16px 0 0; font-size:40px; line-height:48px; font-weight:bold; color:#4C3978;">Sprout House</p>
-  <p style="margin:13px 16px 0 0; font-size:18px; line-height:22px; color:#4C3978;">Nursery staff portal</p>
+<aside class="register-aside" style="width:455px; height:658px; margin:36px 0 0 36px; border-radius:20px; background-color:#EBE7F8; text-align:center; flex-shrink:0; overflow:hidden; position:relative;">
+  <div class="register-aside-glow"></div>
+  <img src="rabbit-work.jpeg" alt="Rabbit working on a laptop" class="register-mascot" style="width:355px; height:355px; object-fit:cover; object-position:center; margin-top:62px; border-radius:26px; position:relative; z-index:1; filter:drop-shadow(0 16px 18px rgba(85,75,131,.12));">
+  <p style="margin:8px 16px 0 0; font-size:40px; line-height:48px; font-weight:bold; color:#4C3978; position:relative; z-index:1;">Sprout House</p>
+  <p style="margin:13px 16px 0 0; font-size:18px; line-height:22px; color:#705B98; position:relative; z-index:1;">Staff and parent registration</p>
 </aside>
 
-<section style="width:606px; height:588px; margin:71px 0 0 50px; padding:30px 36px 0; box-sizing:border-box; background-color:#FFFEFE; border-radius:18px; flex-shrink:0;">
+<section class="register-card" style="width:606px; height:620px; margin:55px 0 0 50px; padding:28px 36px 0; box-sizing:border-box; background-color:#FFFEFE; border-radius:18px; flex-shrink:0;">
   <form id="register-form" method="post">
 
     <h1 style="margin:0; font-size:35px; line-height:44px; color:#6D9FD8; font-weight:bold">Create account</h1>
-    <p style="margin:6px 0 0; font-size:16px; line-height:20px; color:#705B98;">Register for nursery staff access.</p>
+    <p style="margin:6px 0 0; font-size:16px; line-height:20px; color:#705B98;">Create your secure Sprout House account.</p>
 
-    <label for="fullname" style="display:block; margin:0 0 5px; font-size:15px; line-height:18px; font-weight:bold; color:#4C3978; margin-top:31px;">Full name</label>
+    <label for="account-type" style="display:block; margin:0 0 5px; font-size:15px; line-height:18px; font-weight:bold; color:#4C3978; margin-top:31px;">Account type *</label>
+    <select id="account-type" name="accountType" required style="width:100%; height:42px; background-color:#F5F3FC; border:1px solid #E3DEF1; border-radius:6px; padding:0 12px; box-sizing:border-box; font-family:Inter, Arial, sans-serif; font-size:14px; color:#705B98;">
+      <option value="EDUCATOR">Staff member</option>
+      <option value="PARENT">Parent or guardian</option>
+    </select>
+
+    <label for="fullname" style="display:block; margin:0 0 5px; font-size:15px; line-height:18px; font-weight:bold; color:#4C3978; margin-top:12px;">Full name</label>
     <input id="fullname" name="fullName" type="text" required placeholder="Your name" style="width:100%; height:42px; background-color:#F5F3FC; border:none; border-radius:6px; padding:0 12px; box-sizing:border-box; font-family:Inter, Arial, sans-serif; font-size:14px; color:#705B98;">
 
     <label for="email" style="display:block; margin:0 0 5px; font-size:15px; line-height:18px; font-weight:bold; color:#4C3978; margin-top:12px;">Email</label>
@@ -41,8 +48,8 @@
 
     <div id="page-message" style="display:none; margin-top:14px; padding:10px 14px; border-radius:8px; background-color:#FFF0F2; color:#705B98; font-size:14px; line-height:18px;"></div>
 
-    <button type="submit" style="width:100%; height:42px; border:none; border-radius:10px; color:#554B83; font-family:Inter, Arial, sans-serif; font-size:14px; font-weight:bold; cursor:pointer; margin-top:27px; background-color:#D9D0F1;">Create account</button>
-    <button type="button" onclick="location.href='Signin.html'" style="width:100%; height:42px; border:none; border-radius:10px; color:#554B83; font-family:Inter, Arial, sans-serif; font-size:14px; font-weight:bold; cursor:pointer; margin-top:15px; background-color:#D9D0F1;">Already registered? Sign in</button>
+    <button type="submit" style="width:100%; height:44px; border:none; border-radius:10px; color:#fff; font-family:Inter, Arial, sans-serif; font-size:14px; font-weight:bold; cursor:pointer; margin-top:22px; background:linear-gradient(135deg,#7567AD,#62558F); box-shadow:0 10px 22px rgba(117,103,173,.18);">Create account</button>
+    <button type="button" onclick="location.href='Signin.html'" style="width:100%; height:44px; border:none; border-radius:10px; color:#554B83; font-family:Inter, Arial, sans-serif; font-size:14px; font-weight:bold; cursor:pointer; margin-top:12px; background-color:#EDE8F8;">Already registered? Sign in</button>
 
   </form>
 </section>
