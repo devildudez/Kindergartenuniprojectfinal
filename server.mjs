@@ -236,6 +236,14 @@ app.post('/api/login', async (req, res) => {
         401
     );
 
+    if (user.role === 'PARENT') {
+        await rows(`
+            INSERT INTO parent_children(parent_id, child_id)
+            SELECT $1,id FROM children WHERE lower(email)=lower($2)
+            ON CONFLICT DO NOTHING
+        `, [user.id, user.email]);
+    }
+
     const token = randomBytes(32).toString('hex');
     await rows(
         "INSERT INTO sessions VALUES($1,$2,now()+interval '8 hours')",
